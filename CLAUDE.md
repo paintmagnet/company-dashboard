@@ -1,0 +1,51 @@
+# Paint Magnet company dashboard
+
+Internal web app for Paint Magnet (painting-contractor marketing agency). Three
+areas behind one login: Agency calendar, Clients calendar, Hiring. The full
+build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
+
+## Status
+- Step 1 (scaffold, auth, roster + Access page, deploy pipeline): code written.
+- Steps 2+ (GHL webhooks, calendars, briefs, hiring): not started. The three
+  pages are honest "Not connected yet" placeholders.
+
+## Stack
+- Backend/DB/hosting: Convex. Project `company-dashboard`, team `thepaintmagnet`.
+- Frontend: React + TypeScript + Vite + Tailwind v4, served by the
+  `@convex-dev/static-hosting` component at `https://<deployment>.convex.site`.
+- Auth: `@convex-dev/auth` v2 (component-based), username-password method.
+  Username = lowercased email. NO public sign-up: `signUpWithUsernamePassword`
+  is deliberately not exported. Logins are created by owner-only mutations in
+  `convex/users.ts`, which call the auth components directly.
+
+## Deploy
+- Push to `main` -> `.github/workflows/deploy.yml` runs `npx convex deploy`,
+  then `npx @convex-dev/static-hosting upload --build --prod`.
+- Needs the repo secret `CONVEX_DEPLOY_KEY` (production deploy key).
+- `convex/_generated` is gitignored and generated in CI. The Claude cloud
+  workspace cannot reach Convex, so backend code can't run there; check the
+  Actions log after each push (`gh run list`, `gh run view --log-failed`).
+- For a local typecheck without a deployment, hand-write a stub
+  `convex/_generated` (api/server/dataModel) and run
+  `npx tsc -p convex/tsconfig.json && npx tsc -b`.
+
+## Env vars (names only; values live in the Convex dashboard)
+- `OWNER_EMAIL` (optional): overrides `DEFAULT_OWNER_EMAIL` in `convex/config.ts`.
+
+## Routes
+- HTTP: `/health`. Webhooks will be `/ghl/webhook` and `/jotform/webhook`
+  (exact routes win over the static catch-all in `convex/http.ts`).
+- App: `/agency-calendar`, `/calendar`, `/hiring`, `/access` (owner only).
+
+## Rules
+- Every query/mutation checks identity and page permission
+  (`convex/lib/permissions.ts`); hiding nav items is not enough.
+- Never show placeholder or stale data as live.
+- Secrets only in Convex env vars / GitHub secrets, never in the repo or chat.
+
+## GHL IDs
+- Agency sub-account "Paint Magnet": `QYJ6Y0dJhW2PQNfEsB0t`
+  (calendars: Discovery Call, Intro Phone Call, Follow-Up Call, Interview,
+  Onboarding Call, Call Back).
+- Client "Wagner Painting Services": `sHoqKjxwmIltjqTNToRL`
+  (WPS - In-Home Painting Estimate; William Wagner's Personal Calendar).

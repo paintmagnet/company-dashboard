@@ -1,0 +1,38 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check the deploy key is set
+        run: |
+          if [ -z "$CONVEX_DEPLOY_KEY" ]; then
+            echo "::error::Add the CONVEX_DEPLOY_KEY repository secret (Convex dashboard > project settings > production deploy key)."
+            exit 1
+          fi
+      # Pushes functions + schema to production and writes convex/_generated.
+      - name: Deploy Convex backend
+        run: npx convex deploy
+      - name: Typecheck frontend
+        run: npx tsc -b
+      # Builds with the production VITE_CONVEX_URL and uploads dist/ to Convex.
+      - name: Build and publish the site
+        run: npx @convex-dev/static-hosting upload --build --prod
