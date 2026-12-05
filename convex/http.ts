@@ -53,7 +53,10 @@ http.route({
     const str = (x: unknown) => (typeof x === "string" && x.trim() !== "" ? x : undefined);
     const pbId = str(b.id);
     const event = str(b.event);
-    if (key === "" || pbId === undefined || event === undefined) return new Response("bad request", { status: 400 });
+    if (key === "") return new Response("missing key", { status: 400 });
+    // Messages, FaceTime, lead forms and test samples are accepted and ignored:
+    // only dialer calls are stored.
+    if (pbId === undefined || event === undefined || !event.startsWith("call.")) return new Response("ignored");
     const at = Date.parse(str(b.answered_at) ?? str(b.occurred_at) ?? "");
     const ok: boolean = await ctx.runMutation(internal.projectblue.ingest, {
       key,
