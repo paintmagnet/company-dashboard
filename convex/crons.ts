@@ -11,4 +11,7 @@ crons.interval("sync Meta ad accounts", { minutes: 30 }, internal.meta.syncAll, 
 
 crons.interval("sync hiring applications", { minutes: 5 }, internal.hiringSync.run, {});
 
+crons.interval("sync B2B sheets", { minutes: 5 }, internal.b2bSync.run, {});
+crons.interval("sync call activity", { minutes: 10 }, internal.calls.syncAll, {});
+
 export default crons;

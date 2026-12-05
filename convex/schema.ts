@@ -7,6 +7,8 @@ export const pageKey = v.union(
   v.literal("agency-calendar"),
   v.literal("hiring"),
   v.literal("ads"),
+  v.literal("sales"),
+  v.literal("setters"),
 );
 
 // "agency" = Paint Magnet's own sales calls; "client" = a client's appointments.
@@ -117,6 +119,68 @@ export default defineSchema({
     clicks: v.number(), // link clicks
     leads: v.number(),
   }).index("by_account_date", ["accountId", "date"]),
+
+  // "Paint Magnet - Leads" sheet, tab "all leads". Replaced wholesale on every sync.
+  b2bLeads: defineTable({
+    key: v.string(),
+    day: v.string(), // YYYY-MM-DD as written in the sheet
+    sort: v.number(),
+    source: v.string(),
+    name: v.string(),
+    business: v.optional(v.string()),
+    location: v.optional(v.string()),
+    revenue: v.optional(v.string()),
+    workers: v.optional(v.string()),
+    campaign: v.optional(v.string()),
+    adset: v.optional(v.string()),
+    ad: v.optional(v.string()),
+    platform: v.optional(v.string()),
+    contactId: v.optional(v.string()),
+  }).index("by_day", ["day"]),
+
+  // "Paint Magnet - Sales Calls" sheet, tabs "Intro Calls Booked" and
+  // "Discovery Calls Booked". Replaced wholesale on every sync.
+  b2bCalls: defineTable({
+    key: v.string(),
+    type: v.union(v.literal("intro"), v.literal("discovery")),
+    name: v.string(),
+    business: v.optional(v.string()),
+    revenue: v.optional(v.string()),
+    location: v.optional(v.string()),
+    bookedDay: v.optional(v.string()),
+    day: v.string(),
+    sort: v.number(),
+    time: v.optional(v.string()),
+    outcome: v.union(v.literal("show"), v.literal("noshow"), v.literal("pending")),
+    closed: v.boolean(),
+    setter: v.optional(v.string()),
+    campaign: v.optional(v.string()),
+    contactId: v.optional(v.string()),
+  }).index("by_type", ["type"]),
+
+  // Phone activity per person per day (US Eastern), counted from GHL's call log.
+  callDays: defineTable({
+    locationId: v.string(),
+    day: v.string(),
+    who: v.string(), // GHL user id, "projectblue" or "unassigned"
+    name: v.string(),
+    dials: v.number(),
+    connected: v.number(), // 30s+ and not a voicemail
+    conversations: v.number(), // 2 min+
+    talkSeconds: v.number(),
+    inbound: v.number(),
+    firstAt: v.optional(v.number()),
+    lastAt: v.optional(v.number()),
+  }).index("by_day", ["day"]),
+
+  // Freshness of background syncs that have no row of their own: "b2b", "calls:<locationId>".
+  syncStatus: defineTable({
+    key: v.string(),
+    lastSyncAt: v.number(),
+    ok: v.boolean(),
+    error: v.optional(v.string()),
+    info: v.optional(v.string()),
+  }).index("by_key", ["key"]),
 
   // Google Sheets that hold job applications (one per role). Filled from the
   // hiring directory sheet plus the defaults in convex/hiring.ts.

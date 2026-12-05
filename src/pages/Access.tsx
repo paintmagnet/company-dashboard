@@ -21,7 +21,7 @@ const DEPARTMENTS = ["Sales / B2C setters", "B2B setters & closers", "Operations
 // Default pages by department; the owner can override per person.
 const DEFAULT_PAGES: Record<string, PageKey[]> = {
   "Sales / B2C setters": ["calendar"],
-  "B2B setters & closers": ["agency-calendar"],
+  "B2B setters & closers": ["agency-calendar", "sales", "setters"],
   Operations: ["calendar", "hiring"],
   Marketing: ["calendar", "ads"],
 };

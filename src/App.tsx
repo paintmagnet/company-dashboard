@@ -11,6 +11,8 @@ import CalendarPage from "./pages/CalendarPage";
 import Connections from "./pages/Connections";
 import HiringPage from "./pages/HiringPage";
 import Login from "./pages/Login";
+import SalesPage from "./pages/SalesPage";
+import SettersPage from "./pages/SettersPage";
 
 function Centered({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-full items-center justify-center p-6">{children}</div>;
@@ -54,6 +56,10 @@ export default function App() {
             element={
               p.key === "hiring" ? (
                 <HiringPage isOwner={me.role === "owner"} />
+              ) : p.key === "sales" ? (
+                <SalesPage isOwner={me.role === "owner"} />
+              ) : p.key === "setters" ? (
+                <SettersPage isOwner={me.role === "owner"} />
               ) : p.key === "ads" ? (
                 <AdsPage isOwner={me.role === "owner"} />
               ) : (

@@ -19,10 +19,18 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - Step 5 (Hiring page, `convex/hiring.ts` + `convex/hiringSync.ts`): built,
   untested on live data. Needs a Google service-account JSON key on
   /connections and the application sheets shared with that account as Viewer.
-- Not started: B2B sales and B2B setting pages (from the "Paint Magnet - Sales
-  Calls", "Paint Magnet - Leads" and "B2B Setter Performance Tracker" sheets,
-  same Google access), and whatever else is on the Detail Magnet dashboard
-  (client overview, ...): get that list or a link from the owner.
+- Step 6 (B2B sales, page key `sales`, `convex/b2b.ts` + `convex/b2bSync.ts`):
+  built, untested on live data (parsers are unit-checked against real row
+  shapes). Reads "Paint Magnet - Leads" (`all leads`) and "Paint Magnet - Sales
+  Calls" (`Intro Calls Booked`, `Discovery Calls Booked`) with the same Google
+  service account as Hiring; both sheets are already shared with it.
+- Step 7 (B2B setting, page key `setters`, `convex/calls.ts`): built, untested
+  on live data. Counts calls per person per US Eastern day from GHL's
+  `GET /conversations/messages/export?channel=Call` (needs the conversation
+  scopes on the agency token) into `callDays`; bookings come from the discovery
+  tab. The "B2B Setter Performance Tracker" sheet is empty, so it is not used.
+- Not started: whatever else is on the Detail Magnet dashboard (client
+  overview, ...): get that list or a link from the owner.
 
 ## Stack
 - Backend/DB/hosting: Convex. Project `company-dashboard`, team `thepaintmagnet`.
@@ -58,7 +66,7 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - HTTP: `/health`, `POST /projectblue/webhook`, `POST /ghl/webhook` (a "poke": it only triggers a sync of
   the sub-account named in the body or `?location=`). `/jotform/webhook` comes
   with Hiring. Exact routes win over the static catch-all in `convex/http.ts`.
-- App: `/agency-calendar`, `/calendar`, `/ads`, `/hiring`, and owner-only
+- App: `/agency-calendar`, `/calendar`, `/sales`, `/setters`, `/ads`, `/hiring`, and owner-only
   `/connections` and `/access`.
 
 ## GHL sync (`convex/ghl.ts`)
