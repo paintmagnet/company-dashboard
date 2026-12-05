@@ -3,6 +3,7 @@ import { PAGES, type PageKey } from "../lib/pages";
 const NOTES: Record<PageKey, string> = {
   "agency-calendar": "Sales calls from the Paint Magnet GoHighLevel account, with a brief of each prospect's setting call.",
   calendar: "Every client's appointments from their GoHighLevel sub-accounts, with lead details and notes.",
+  ads: "Spend, leads and costs from Meta Ads.",
   hiring: "Applicants per role, pipeline, AI ranking, interview invites and bookings.",
 };
 

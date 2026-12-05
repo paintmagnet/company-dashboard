@@ -6,6 +6,7 @@ export const pageKey = v.union(
   v.literal("calendar"),
   v.literal("agency-calendar"),
   v.literal("hiring"),
+  v.literal("ads"),
 );
 
 // "agency" = Paint Magnet's own sales calls; "client" = a client's appointments.
@@ -70,6 +71,50 @@ export default defineSchema({
     lastError: v.optional(v.string()),
     eventCount: v.optional(v.number()),
   }).index("by_locationId", ["locationId"]),
+
+  // Third-party logins that are not per-sub-account. key "meta" holds the Meta
+  // access token: owner-only writes, never returned by any query.
+  integrations: defineTable({
+    key: v.string(),
+    token: v.string(),
+    syncRequestedAt: v.optional(v.number()),
+    lastSyncAt: v.optional(v.number()),
+    lastSyncOk: v.optional(v.boolean()),
+    lastError: v.optional(v.string()),
+  }).index("by_key", ["key"]),
+
+  // Every Meta ad account the token can see. `shown` decides if it appears on
+  // the Ad accounts page.
+  adAccounts: defineTable({
+    accountId: v.string(), // digits only, no "act_"
+    name: v.string(),
+    currency: v.string(),
+    timezone: v.optional(v.string()),
+    status: v.number(), // Meta account_status: 1 active, 2 disabled, 3 unsettled, ...
+    shown: v.boolean(),
+    lastSyncAt: v.optional(v.number()),
+    lastError: v.optional(v.string()),
+  }).index("by_accountId", ["accountId"]),
+
+  adCampaigns: defineTable({
+    accountId: v.string(),
+    campaignId: v.string(),
+    name: v.string(),
+    status: v.string(), // effective_status
+    dailyBudget: v.optional(v.number()), // in the account currency
+  }).index("by_account", ["accountId"]),
+
+  // One row per account, campaign and day (the account's own time zone).
+  adDaily: defineTable({
+    accountId: v.string(),
+    date: v.string(), // YYYY-MM-DD
+    campaignId: v.string(),
+    campaignName: v.string(),
+    spend: v.number(),
+    impressions: v.number(),
+    clicks: v.number(), // link clicks
+    leads: v.number(),
+  }).index("by_account_date", ["accountId", "date"]),
 
   appointments: defineTable(appointmentFields)
     .index("by_ghlId", ["ghlId"])

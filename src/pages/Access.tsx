@@ -23,7 +23,7 @@ const DEFAULT_PAGES: Record<string, PageKey[]> = {
   "Sales / B2C setters": ["calendar"],
   "B2B setters & closers": ["agency-calendar"],
   Operations: ["calendar", "hiring"],
-  Marketing: ["calendar"],
+  Marketing: ["calendar", "ads"],
 };
 
 function PageChecks({ value, onChange, disabled }: { value: PageKey[]; onChange: (v: PageKey[]) => void; disabled?: boolean }) {

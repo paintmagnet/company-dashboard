@@ -9,6 +9,9 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - Step 2 (GHL sync, Agency + Clients calendars, Connections page): built.
   Calendars show "Not connected yet" until the owner adds a sub-account and its
   Private Integration token on /connections.
+- Step 3 (Meta Ads sync + Ad accounts page, page key `ads`): built. Shows
+  "Not connected yet" until the owner pastes a Meta system-user token
+  (`ads_read`) on /connections.
 - Not started: AI call briefs, Hiring (still a placeholder), and the pages the
   owner wants carried over from the Detail Magnet dashboard (client overview,
   ad accounts, ...). Get the list from the owner before building those.
@@ -47,7 +50,7 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - HTTP: `/health`, `POST /ghl/webhook` (a "poke": it only triggers a sync of
   the sub-account named in the body or `?location=`). `/jotform/webhook` comes
   with Hiring. Exact routes win over the static catch-all in `convex/http.ts`.
-- App: `/agency-calendar`, `/calendar`, `/hiring`, and owner-only
+- App: `/agency-calendar`, `/calendar`, `/ads`, `/hiring`, and owner-only
   `/connections` and `/access`.
 
 ## GHL sync (`convex/ghl.ts`)
@@ -59,6 +62,13 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   on a webhook poke, and from the Refresh button. The UI is live through
   Convex queries; sync errors are shown on the page, never hidden.
 - Calendar name decides the category (`categoryFor`).
+
+## Meta sync (`convex/meta.ts`, `convex/ads.ts`)
+- One token (`integrations` row, key `meta`) for all ad accounts. Every 30
+  minutes, and on Refresh, it lists the accounts the token sees (`adAccounts`,
+  owner toggles `shown`) and replaces the last 34 days of campaign-by-day rows
+  (`adDaily`) plus campaign statuses (`adCampaigns`) for each shown account.
+- Leads = Meta's combined `lead` action. Days follow each account's time zone.
 
 ## Rules
 - Every query/mutation checks identity and page permission

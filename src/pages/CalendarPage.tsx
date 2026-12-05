@@ -32,21 +32,30 @@ type Appt = {
   rescheduledAt: number | null;
 };
 
-type Cat = { key: string; label: string; dot: string; chip: string; on: boolean };
+type Cat = { key: string; label: string; dot: string; chip: string; pill: string; on: boolean };
+
+const PILL = {
+  violet: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200",
+  indigo: "bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200",
+  amber: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  sky: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
+  emerald: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+  zinc: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+};
 
 const CATS: Record<Kind, Cat[]> = {
   agency: [
-    { key: "discovery", label: "Discovery", dot: "bg-violet-500", chip: "border-l-violet-500", on: true },
-    { key: "intro", label: "Intro call", dot: "bg-indigo-500", chip: "border-l-indigo-500", on: true },
-    { key: "followup", label: "Follow-up", dot: "bg-amber-500", chip: "border-l-amber-500", on: true },
-    { key: "interview", label: "Interviews", dot: "bg-sky-500", chip: "border-l-sky-500", on: false },
-    { key: "onboarding", label: "Onboarding", dot: "bg-emerald-500", chip: "border-l-emerald-500", on: false },
-    { key: "callback", label: "Call backs", dot: "bg-zinc-400", chip: "border-l-zinc-400", on: false },
-    { key: "other", label: "Other", dot: "bg-zinc-400", chip: "border-l-zinc-400", on: false },
+    { pill: PILL.violet, key: "discovery", label: "Discovery", dot: "bg-violet-500", chip: "border-l-violet-500", on: true },
+    { pill: PILL.indigo, key: "intro", label: "Intro call", dot: "bg-indigo-500", chip: "border-l-indigo-500", on: true },
+    { pill: PILL.amber, key: "followup", label: "Follow-up", dot: "bg-amber-500", chip: "border-l-amber-500", on: true },
+    { pill: PILL.sky, key: "interview", label: "Interviews", dot: "bg-sky-500", chip: "border-l-sky-500", on: false },
+    { pill: PILL.emerald, key: "onboarding", label: "Onboarding", dot: "bg-emerald-500", chip: "border-l-emerald-500", on: false },
+    { pill: PILL.zinc, key: "callback", label: "Call backs", dot: "bg-zinc-400", chip: "border-l-zinc-400", on: false },
+    { pill: PILL.zinc, key: "other", label: "Other", dot: "bg-zinc-400", chip: "border-l-zinc-400", on: false },
   ],
   client: [
-    { key: "appointment", label: "Appointments", dot: "bg-amber-500", chip: "border-l-amber-500", on: true },
-    { key: "callback", label: "Call backs", dot: "bg-sky-500", chip: "border-l-sky-500", on: true },
+    { pill: PILL.amber, key: "appointment", label: "Appointments", dot: "bg-amber-500", chip: "border-l-amber-500", on: true },
+    { pill: PILL.sky, key: "callback", label: "Call backs", dot: "bg-sky-500", chip: "border-l-sky-500", on: true },
   ],
 };
 
@@ -189,7 +198,9 @@ function Details({ a, cat, onClose }: { a: Appt; cat: Cat | undefined; onClose: 
 
 export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: boolean }) {
   const cats = CATS[kind];
-  const [view, setView] = useState<"week" | "list">("week");
+  const [view, setView] = useState<"month" | "week" | "list">("month");
+  const [monthStart, setMonthStart] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [dayOpen, setDayOpen] = useState<Date | null>(null);
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));
   const [on, setOn] = useState<Set<string>>(() => new Set(cats.filter((c) => c.on).map((c) => c.key)));
   const [client, setClient] = useState("all");
@@ -198,8 +209,17 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
   const now = useNow(30_000);
 
   const today = startOfDay(new Date(now));
-  const from = view === "week" ? weekStart.getTime() : today.getTime();
-  const to = view === "week" ? addDays(weekStart, 7).getTime() : addDays(today, 30).getTime();
+  // The month grid always starts on a Monday and shows whole weeks.
+  const gridStart = mondayOf(monthStart);
+  const nextMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
+  const gridWeeks = Math.ceil((nextMonth.getTime() - gridStart.getTime()) / (7 * DAY));
+  const from = view === "month" ? gridStart.getTime() : view === "week" ? weekStart.getTime() : today.getTime();
+  const to =
+    view === "month"
+      ? addDays(gridStart, gridWeeks * 7).getTime()
+      : view === "week"
+        ? addDays(weekStart, 7).getTime()
+        : addDays(today, 30).getTime();
 
   const sources = useQuery(api.appointments.sources, { kind });
   const data: Appt[] | undefined = useQuery(api.appointments.list, { kind, from, to });
@@ -275,12 +295,20 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
 
       <div className="card flex flex-wrap items-center gap-x-4 gap-y-3 p-3">
         <div className="flex rounded-lg border border-zinc-300 p-0.5 text-sm dark:border-zinc-700">
-          {(["week", "list"] as const).map((v) => (
+          {(["month", "week", "list"] as const).map((v) => (
             <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-1 ${view === v ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "text-zinc-600 dark:text-zinc-400"}`}>
-              {v === "week" ? "Week" : "Next 30 days"}
+              {v === "month" ? "Month" : v === "week" ? "Week" : "Next 30 days"}
             </button>
           ))}
         </div>
+        {view === "month" && (
+          <div className="flex items-center gap-1">
+            <button className="btn !p-1.5" onClick={() => setMonthStart(new Date(monthStart.getFullYear(), monthStart.getMonth() - 1, 1))} aria-label="Previous month"><ChevronLeft size={16} /></button>
+            <button className="btn !px-3 !py-1.5" onClick={() => setMonthStart(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button>
+            <button className="btn !p-1.5" onClick={() => setMonthStart(nextMonth)} aria-label="Next month"><ChevronRight size={16} /></button>
+            <span className="ml-2 text-base font-semibold">{monthStart.toLocaleDateString([], { month: "long", year: "numeric" })}</span>
+          </div>
+        )}
         {view === "week" && (
           <div className="flex items-center gap-1">
             <button className="btn !p-1.5" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="Previous week"><ChevronLeft size={16} /></button>
@@ -318,6 +346,50 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
 
       {data === undefined ? (
         <div className="text-sm text-zinc-500">Loading…</div>
+      ) : view === "month" ? (
+        <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="grid grid-cols-7 border-b border-zinc-200 text-center text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="py-2">{d}</div>)}
+          </div>
+          <div className="grid grid-cols-7">
+            {Array.from({ length: gridWeeks * 7 }, (_, i) => addDays(gridStart, i)).map((d) => {
+              const items = byDay(d);
+              const isToday = d.getTime() === today.getTime();
+              const inMonth = d.getMonth() === monthStart.getMonth();
+              const MAX = 4;
+              return (
+                <div key={d.getTime()} className={`min-h-32 border-b border-r border-zinc-100 p-1.5 dark:border-zinc-800 ${inMonth ? "" : "bg-zinc-50/70 dark:bg-zinc-950/40"}`}>
+                  <div className="mb-1 flex justify-end">
+                    <span className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs ${isToday ? "bg-accent font-semibold text-accent-ink" : inMonth ? "text-zinc-700 dark:text-zinc-300" : "text-zinc-400"}`}>
+                      {d.getDate() === 1 ? d.toLocaleDateString([], { month: "short", day: "numeric" }) : d.getDate()}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {items.slice(0, MAX).map((a) => {
+                      const off = a.status === "cancelled" || a.status === "invalid";
+                      return (
+                        <button
+                          key={a._id}
+                          onClick={() => setOpen(a)}
+                          title={`${time(a.startTime)} ${a.contactName ?? a.title}`}
+                          className={`flex w-full items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-xs hover:brightness-95 ${catOf(a)?.pill ?? PILL.zinc} ${off ? "line-through opacity-50" : ""}`}
+                        >
+                          <span className="shrink-0 font-medium">{time(a.startTime).replace(":00", "").replace(" ", "").toLowerCase()}</span>
+                          <span className="truncate">{a.contactName ?? a.title}{kind === "client" ? ` · ${a.locationName}` : ""}</span>
+                        </button>
+                      );
+                    })}
+                    {items.length > MAX && (
+                      <button className="px-1.5 text-xs font-medium text-zinc-500 hover:underline" onClick={() => setDayOpen(d)}>
+                        +{items.length - MAX} more
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       ) : view === "week" ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-7">
           {days.map((d) => {
@@ -354,6 +426,21 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
       )}
 
       <p className="text-xs text-zinc-400">Times are shown in your time zone ({TZ}).</p>
+      {dayOpen && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/30 p-4" onClick={() => setDayOpen(null)}>
+          <div className="card max-h-[80vh] w-full max-w-sm overflow-y-auto p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-semibold">{dayOpen.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</h3>
+              <button className="btn !border-0 !p-1.5" onClick={() => setDayOpen(null)} aria-label="Close"><X size={16} /></button>
+            </div>
+            <div className="space-y-2">
+              {byDay(dayOpen).map((a) => (
+                <Card key={a._id} a={a} cat={catOf(a)} showClient={kind === "client"} onOpen={() => { setDayOpen(null); setOpen(a); }} />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {open && <Details a={open} cat={catOf(open)} onClose={() => setOpen(null)} />}
     </div>
   );

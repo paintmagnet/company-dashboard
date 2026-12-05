@@ -37,6 +37,88 @@ function Status({ c }: { c: Conn }) {
   );
 }
 
+const META_STATUS: Record<number, string> = { 1: "Active", 2: "Disabled", 3: "Unsettled", 7: "Pending review", 9: "Grace period", 101: "Closed" };
+
+function MetaSection() {
+  const meta = useQuery(api.ads.connection);
+  const saveToken = useMutation(api.ads.saveToken);
+  const setShown = useMutation(api.ads.setShown);
+  const disconnect = useMutation(api.ads.disconnect);
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = (p: Promise<unknown>, ok: string) => p.then(() => toast.success(ok)).catch((e) => toast.error(errorMessage(e)));
+
+  return (
+    <div className="card space-y-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">Meta Ads</h2>
+        {meta?.connected && (
+          <span className={`text-xs ${meta.lastSyncOk === false ? "text-red-600" : "text-emerald-600"}`}>
+            {meta.lastSyncOk === false
+              ? `Failed: ${meta.lastError}`
+              : meta.lastSyncAt === null
+                ? "First sync running…"
+                : `Connected · synced ${new Date(meta.lastSyncAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
+          </span>
+        )}
+      </div>
+
+      {meta?.connected && meta.accounts.length > 0 && (
+        <div className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          {meta.accounts.map((a) => (
+            <label key={a.accountId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span className="min-w-0">
+                <span className="font-medium">{a.name}</span>{" "}
+                <span className="text-xs text-zinc-400">{a.currency} · {META_STATUS[a.status] ?? `status ${a.status}`}</span>
+                {a.lastError && <span className="block truncate text-xs text-red-600">{a.lastError}</span>}
+              </span>
+              <span className="flex shrink-0 items-center gap-2 text-xs text-zinc-500">
+                Show on Ad accounts
+                <input type="checkbox" checked={a.shown} onChange={(e) => run(setShown({ accountId: a.accountId, shown: e.target.checked }), e.target.checked ? `${a.name} shown` : `${a.name} hidden`)} />
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+
+      <form
+        className="space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          try {
+            await saveToken({ token });
+            toast.success("Meta connected. First sync is running.");
+            setToken("");
+          } catch (err) {
+            toast.error(errorMessage(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <div>
+          <label className="label">{meta?.connected ? "Replace the access token" : "Meta access token"}</label>
+          <input className="input font-mono" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="EAA…" required />
+        </div>
+        <div className="rounded-lg bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-300">
+          <b>Where to get the token:</b> in Meta Business Settings, open Users, then System users. Add a system user, assign it the ad
+          accounts you want here (view performance is enough), then click Generate token with the <code>ads_read</code> permission
+          and no expiry. Paste it here. It is stored on the server and never shown again.
+        </div>
+        <div className="flex gap-2">
+          <button className="btn-primary" disabled={busy}>{busy ? "Connecting…" : meta?.connected ? "Replace token" : "Connect Meta Ads"}</button>
+          {meta?.connected && (
+            <button type="button" className="btn text-red-600" onClick={() => window.confirm("Disconnect Meta Ads? The numbers stop updating.") && run(disconnect({}), "Meta disconnected")}>
+              Disconnect
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export default function Connections() {
   const list: Conn[] | undefined = useQuery(api.connections.list);
   const save = useMutation(api.connections.save);
@@ -57,9 +139,13 @@ export default function Connections() {
       <header>
         <h1 className="text-2xl font-semibold">Connections</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          The GoHighLevel sub-accounts this dashboard reads. Each one needs its own Private Integration token.
+          Where the dashboard gets its data: Meta Ads, and each GoHighLevel sub-account with its own Private Integration token.
         </p>
       </header>
+
+      <MetaSection />
+
+      <h2 className="pt-2 text-base font-semibold">GoHighLevel sub-accounts</h2>
 
       <div className="card divide-y divide-zinc-100 dark:divide-zinc-800">
         {list === undefined ? (

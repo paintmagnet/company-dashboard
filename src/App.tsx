@@ -5,6 +5,7 @@ import { api } from "../convex/_generated/api";
 import Shell from "./components/Shell";
 import { PAGES } from "./lib/pages";
 import Access from "./pages/Access";
+import AdsPage from "./pages/AdsPage";
 import ClaimOwner from "./pages/ClaimOwner";
 import CalendarPage from "./pages/CalendarPage";
 import ComingSoon from "./pages/ComingSoon";
@@ -53,6 +54,8 @@ export default function App() {
             element={
               p.key === "hiring" ? (
                 <ComingSoon page={p.key} />
+              ) : p.key === "ads" ? (
+                <AdsPage isOwner={me.role === "owner"} />
               ) : (
                 <CalendarPage
                   key={p.key}
