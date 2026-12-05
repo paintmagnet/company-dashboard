@@ -30,6 +30,12 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   `convex/_generated` (api/server/dataModel) and run
   `npx tsc -p convex/tsconfig.json && npx tsc -b`.
 
+- Public address: `https://app.paintmagnet.xyz`, served by Cloudflare Pages
+  (free) from the `pages` branch, which the deploy workflow force-pushes with
+  the built `dist/`. DNS for paintmagnet.xyz is at GoDaddy (CNAME `app`).
+  Production deployment: `cheery-bloodhound-52` (US East). Webhooks and the
+  fallback site stay on `https://cheery-bloodhound-52.convex.site`.
+
 ## Env vars (names only; values live in the Convex dashboard)
 - `OWNER_EMAIL` (optional): overrides `DEFAULT_OWNER_EMAIL` in `convex/config.ts`.
 
