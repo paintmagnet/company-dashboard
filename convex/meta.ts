@@ -2,9 +2,9 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 
-// Unversioned Graph calls use the app's default version, so nothing here goes
-// stale when Meta retires a version.
-const GRAPH = "https://graph.facebook.com";
+// Meta rejects unversioned Ads calls as "deprecated", so the version is pinned.
+// When Meta retires it, the sync error names the version to move to.
+const GRAPH = "https://graph.facebook.com/v27.0";
 const DAYS_BACK = 34;
 
 type Paged<T> = { data: T[]; paging?: { next?: string } };

@@ -86,6 +86,8 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   minutes, and on Refresh, it lists the accounts the token sees (`adAccounts`,
   owner toggles `shown`) and replaces the last 34 days of campaign-by-day rows
   (`adDaily`) plus campaign statuses (`adCampaigns`) for each shown account.
+- Graph API version is pinned in `convex/meta.ts` (v27.0 as of 2026-12);
+  unversioned calls fail with error #2635.
 - Leads = Meta's combined `lead` action. Days follow each account's time zone.
 
 ## Rules
