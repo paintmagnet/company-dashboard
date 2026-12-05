@@ -5,9 +5,13 @@ areas behind one login: Agency calendar, Clients calendar, Hiring. The full
 build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 
 ## Status
-- Step 1 (scaffold, auth, roster + Access page, deploy pipeline): code written.
-- Steps 2+ (GHL webhooks, calendars, briefs, hiring): not started. The three
-  pages are honest "Not connected yet" placeholders.
+- Step 1 (scaffold, auth, roster + Access page, deploy pipeline): live.
+- Step 2 (GHL sync, Agency + Clients calendars, Connections page): built.
+  Calendars show "Not connected yet" until the owner adds a sub-account and its
+  Private Integration token on /connections.
+- Not started: AI call briefs, Hiring (still a placeholder), and the pages the
+  owner wants carried over from the Detail Magnet dashboard (client overview,
+  ad accounts, ...). Get the list from the owner before building those.
 
 ## Stack
 - Backend/DB/hosting: Convex. Project `company-dashboard`, team `thepaintmagnet`.
@@ -40,15 +44,28 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - `OWNER_EMAIL` (optional): overrides `DEFAULT_OWNER_EMAIL` in `convex/config.ts`.
 
 ## Routes
-- HTTP: `/health`. Webhooks will be `/ghl/webhook` and `/jotform/webhook`
-  (exact routes win over the static catch-all in `convex/http.ts`).
-- App: `/agency-calendar`, `/calendar`, `/hiring`, `/access` (owner only).
+- HTTP: `/health`, `POST /ghl/webhook` (a "poke": it only triggers a sync of
+  the sub-account named in the body or `?location=`). `/jotform/webhook` comes
+  with Hiring. Exact routes win over the static catch-all in `convex/http.ts`.
+- App: `/agency-calendar`, `/calendar`, `/hiring`, and owner-only
+  `/connections` and `/access`.
+
+## GHL sync (`convex/ghl.ts`)
+- One `connections` row per sub-account, holding that sub-account's Private
+  Integration token (agency tokens cannot read sub-account data). Scopes:
+  calendars, calendar events, contacts, custom fields, all read-only.
+- `syncLocation` pulls calendars, events (45 days back, 90 ahead), contacts and
+  custom fields into `appointments`. Runs every 5 minutes (`convex/crons.ts`),
+  on a webhook poke, and from the Refresh button. The UI is live through
+  Convex queries; sync errors are shown on the page, never hidden.
+- Calendar name decides the category (`categoryFor`).
 
 ## Rules
 - Every query/mutation checks identity and page permission
   (`convex/lib/permissions.ts`); hiding nav items is not enough.
 - Never show placeholder or stale data as live.
-- Secrets only in Convex env vars / GitHub secrets, never in the repo or chat.
+- Secrets only in Convex env vars, GitHub secrets, or the `connections.token`
+  column (owner-only writes, never returned by a query). Never in the repo or chat.
 
 ## GHL IDs
 - Agency sub-account "Paint Magnet": `QYJ6Y0dJhW2PQNfEsB0t`

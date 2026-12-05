@@ -1,0 +1,154 @@
+import { useState } from "react";
+import { useMutation, useQuery } from "convex/react";
+import { toast } from "sonner";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+import { errorMessage } from "../lib/pages";
+
+type Kind = "agency" | "client";
+type Conn = {
+  _id: Id<"connections">;
+  locationId: string;
+  name: string;
+  kind: Kind;
+  active: boolean;
+  lastSyncAt: number | null;
+  lastSyncOk: boolean | null;
+  lastError: string | null;
+  eventCount: number | null;
+};
+
+// Known sub-accounts, so only the token has to be pasted.
+const PRESETS: Array<{ name: string; locationId: string; kind: Kind }> = [
+  { name: "Paint Magnet", locationId: "QYJ6Y0dJhW2PQNfEsB0t", kind: "agency" },
+  { name: "Wagner Painting Services", locationId: "sHoqKjxwmIltjqTNToRL", kind: "client" },
+];
+
+const SCOPES = ["View Calendars", "View Calendar Events", "View Contacts", "View Custom Fields"];
+
+function Status({ c }: { c: Conn }) {
+  if (!c.active) return <span className="text-zinc-400">Paused</span>;
+  if (c.lastSyncAt === null) return <span className="text-amber-600">First sync running…</span>;
+  if (c.lastSyncOk === false) return <span className="text-red-600">Failed: {c.lastError}</span>;
+  return (
+    <span className="text-emerald-600">
+      Connected · {c.eventCount ?? 0} appointments · synced {new Date(c.lastSyncAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+    </span>
+  );
+}
+
+export default function Connections() {
+  const list: Conn[] | undefined = useQuery(api.connections.list);
+  const save = useMutation(api.connections.save);
+  const setActive = useMutation(api.connections.setActive);
+  const remove = useMutation(api.connections.remove);
+
+  const [name, setName] = useState("");
+  const [locationId, setLocationId] = useState("");
+  const [kind, setKind] = useState<Kind>("client");
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const connected = new Set((list ?? []).map((c) => c.locationId));
+  const run = (p: Promise<unknown>, ok: string) => p.then(() => toast.success(ok)).catch((e) => toast.error(errorMessage(e)));
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-semibold">Connections</h1>
+        <p className="mt-1 text-sm text-zinc-500">
+          The GoHighLevel sub-accounts this dashboard reads. Each one needs its own Private Integration token.
+        </p>
+      </header>
+
+      <div className="card divide-y divide-zinc-100 dark:divide-zinc-800">
+        {list === undefined ? (
+          <div className="p-5 text-sm text-zinc-500">Loading…</div>
+        ) : list.length === 0 ? (
+          <div className="p-5 text-sm text-zinc-500">Nothing connected yet. Add the first sub-account below.</div>
+        ) : (
+          list.map((c) => (
+            <div key={c._id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <div className="text-sm font-medium">
+                  {c.name}{" "}
+                  <span className="ml-1 rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] font-normal text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                    {c.kind === "agency" ? "Agency calendar" : "Clients calendar"}
+                  </span>
+                </div>
+                <div className="mt-0.5 text-xs"><Status c={c} /></div>
+              </div>
+              <div className="flex gap-2">
+                <button className="btn" onClick={() => { setName(c.name); setLocationId(c.locationId); setKind(c.kind); setToken(""); }}>Replace token</button>
+                <button className="btn" onClick={() => run(setActive({ connectionId: c._id, active: !c.active }), c.active ? "Paused" : "Resumed")}>
+                  {c.active ? "Pause" : "Resume"}
+                </button>
+                <button
+                  className="btn text-red-600"
+                  onClick={() => window.confirm(`Remove ${c.name} and its synced appointments from the dashboard?`) && run(remove({ connectionId: c._id }), "Removed")}
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <form
+        className="card space-y-4 p-5"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          try {
+            await save({ name, locationId, kind, token });
+            toast.success(`${name} connected. First sync is running.`);
+            setName(""); setLocationId(""); setToken("");
+          } catch (err) {
+            toast.error(errorMessage(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <h2 className="text-base font-semibold">Connect a sub-account</h2>
+        {PRESETS.some((p) => !connected.has(p.locationId)) && (
+          <div className="flex flex-wrap gap-2">
+            {PRESETS.filter((p) => !connected.has(p.locationId)).map((p) => (
+              <button key={p.locationId} type="button" className="btn" onClick={() => { setName(p.name); setLocationId(p.locationId); setKind(p.kind); }}>
+                Fill in {p.name}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label">Name shown in the dashboard</label>
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
+          </div>
+          <div>
+            <label className="label">GHL location ID</label>
+            <input className="input font-mono" value={locationId} onChange={(e) => setLocationId(e.target.value)} required />
+          </div>
+          <div>
+            <label className="label">Shows on</label>
+            <select className="input" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+              <option value="client">Clients calendar (a client's appointments)</option>
+              <option value="agency">Agency calendar (our own sales calls)</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Private Integration token</label>
+            <input className="input font-mono" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="pit-…" required />
+          </div>
+        </div>
+        <div className="rounded-lg bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-300">
+          <b>Where to get the token:</b> open that sub-account in GoHighLevel, go to Settings, then Private Integrations, and create one
+          named "Dashboard" with these permissions: {SCOPES.join(", ")}. Copy the token and paste it here. It is stored
+          on the server and never shown again.
+        </div>
+        <button className="btn-primary" disabled={busy}>{busy ? "Connecting…" : "Connect"}</button>
+      </form>
+    </div>
+  );
+}

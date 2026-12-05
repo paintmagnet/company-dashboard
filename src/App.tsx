@@ -6,7 +6,9 @@ import Shell from "./components/Shell";
 import { PAGES } from "./lib/pages";
 import Access from "./pages/Access";
 import ClaimOwner from "./pages/ClaimOwner";
+import CalendarPage from "./pages/CalendarPage";
 import ComingSoon from "./pages/ComingSoon";
+import Connections from "./pages/Connections";
 import Login from "./pages/Login";
 
 function Centered({ children }: { children: React.ReactNode }) {
@@ -45,9 +47,24 @@ export default function App() {
     <Shell me={me} pages={allowed}>
       <Routes>
         {allowed.map((p) => (
-          <Route key={p.key} path={p.path + "/*"} element={<ComingSoon page={p.key} />} />
+          <Route
+            key={p.key}
+            path={p.path + "/*"}
+            element={
+              p.key === "hiring" ? (
+                <ComingSoon page={p.key} />
+              ) : (
+                <CalendarPage
+                  key={p.key}
+                  kind={p.key === "agency-calendar" ? "agency" : "client"}
+                  isOwner={me.role === "owner"}
+                />
+              )
+            }
+          />
         ))}
         {me.role === "owner" && <Route path="/access" element={<Access />} />}
+        {me.role === "owner" && <Route path="/connections" element={<Connections />} />}
         <Route
           path="*"
           element={

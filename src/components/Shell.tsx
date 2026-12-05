@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { KeyRound, LogOut, Moon, PanelLeft, Sun } from "lucide-react";
+import { KeyRound, LogOut, Moon, PanelLeft, Plug, Sun } from "lucide-react";
 import { PAGES } from "../lib/pages";
 
 type Me = { name: string; email: string; role: "owner" | "member" };
@@ -25,7 +25,10 @@ export default function Shell({ me, pages, children }: { me: Me; pages: typeof P
 
   const items = [
     ...pages.map((p) => ({ to: p.path, label: p.label, Icon: p.icon })),
-    ...(me.role === "owner" ? [{ to: "/access", label: "Access", Icon: KeyRound }] : []),
+    ...(me.role === "owner" ? [
+          { to: "/connections", label: "Connections", Icon: Plug },
+          { to: "/access", label: "Access", Icon: KeyRound },
+        ] : []),
   ];
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${
@@ -39,7 +42,11 @@ export default function Shell({ me, pages, children }: { me: Me; pages: typeof P
       <aside className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 ${collapsed ? "w-16" : "w-60"}`}>
         <div className="flex h-14 items-center gap-2 px-3">
           <button className="btn !border-0 !p-2" onClick={toggleSidebar} aria-label="Toggle sidebar"><PanelLeft size={18} /></button>
-          {!collapsed && <span className="truncate text-sm font-semibold">Paint Magnet</span>}
+          {!collapsed && (
+            <span className="flex items-center gap-2 truncate text-sm font-semibold">
+              <img src="/favicon.svg" alt="" className="h-5 w-5 rounded" /> Paint Magnet
+            </span>
+          )}
         </div>
         <nav className="flex-1 space-y-1 px-2">
           {items.map(({ to, label, Icon }) => (
