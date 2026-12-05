@@ -119,6 +119,76 @@ function MetaSection() {
   );
 }
 
+function GoogleSheets() {
+  const g = useQuery(api.hiring.connection);
+  const save = useMutation(api.hiring.saveServiceAccount);
+  const remove = useMutation(api.hiring.removeServiceAccount);
+  const [json, setJson] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="card space-y-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">Google Sheets</h2>
+        {g?.connected && (
+          <span className={`text-xs ${g.lastSyncOk === false ? "text-red-600" : "text-emerald-600"}`}>
+            {g.lastSyncOk === false ? `Failed: ${g.lastError}` : g.lastSyncAt === null ? "First sync running…" : `Connected · read at ${new Date(g.lastSyncAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
+          </span>
+        )}
+      </div>
+      <p className="text-sm text-zinc-500">
+        The dashboard reads the hiring application spreadsheets with a Google robot account that can only view the sheets you share with it.
+      </p>
+      {g?.connected && (
+        <>
+          <div className="rounded-lg bg-zinc-50 p-3 text-sm dark:bg-zinc-800/60">
+            Share each spreadsheet with this address as <b>Viewer</b>:
+            <div className="mt-1 flex gap-2">
+              <input className="input font-mono text-xs" readOnly value={g.email} onFocus={(e) => e.target.select()} />
+              <button type="button" className="btn shrink-0" onClick={() => navigator.clipboard.writeText(g.email).then(() => toast.success("Address copied"))}>Copy</button>
+            </div>
+          </div>
+          {g.sheets.length > 0 && (
+            <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+              {g.sheets.map((s) => (
+                <li key={s.role} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="font-medium">{s.role}</span>
+                  <span className={`text-xs ${s.lastError ? "text-red-600" : "text-zinc-500"}`}>{s.lastError ?? `${s.count} applicants`}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      <form
+        className="space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          try {
+            await save({ json });
+            toast.success("Google connected. Reading the spreadsheets.");
+            setJson("");
+          } catch (err) {
+            toast.error(errorMessage(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <div>
+          <label className="label">{g?.connected ? "Replace the robot account's key file" : "Robot account key file (JSON)"}</label>
+          <textarea className="input min-h-20 font-mono text-xs" value={json} onChange={(e) => setJson(e.target.value)} placeholder='{ "type": "service_account", … }' required />
+        </div>
+        <p className="text-xs text-zinc-500">Open the .json file Google downloaded, copy everything in it and paste it here. It is stored on the server and never shown again.</p>
+        <div className="flex gap-2">
+          <button className="btn-primary" disabled={busy}>{busy ? "Connecting…" : g?.connected ? "Replace key" : "Connect Google Sheets"}</button>
+          {g?.connected && <button type="button" className="btn text-red-600" onClick={() => window.confirm("Disconnect Google Sheets? Applicants stop updating.") && remove({}).then(() => toast.success("Disconnected")).catch((e) => toast.error(errorMessage(e)))}>Disconnect</button>}
+        </div>
+      </form>
+    </div>
+  );
+}
+
 function KeyBox({ name, title, placeholder, help, set }: { name: "anthropic" | "deepgram"; title: string; placeholder: string; help: React.ReactNode; set: boolean | undefined }) {
   const saveKey = useMutation(api.briefs.saveKey);
   const removeKey = useMutation(api.briefs.removeKey);
@@ -243,12 +313,13 @@ export default function Connections() {
       <header>
         <h1 className="text-2xl font-semibold">Connections</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          Where the dashboard gets its data: Meta Ads, and each GoHighLevel sub-account with its own Private Integration token.
+          Where the dashboard gets its data: Meta Ads, Google Sheets, Project Blue and each GoHighLevel sub-account.
         </p>
       </header>
 
       <MetaSection />
       <BriefKeys />
+      <GoogleSheets />
 
       <h2 className="pt-2 text-base font-semibold">GoHighLevel sub-accounts</h2>
 

@@ -74,7 +74,8 @@ export default defineSchema({
 
   // Third-party keys that are not per-sub-account, one row per key name:
   // "meta" (Meta access token), "anthropic" (Claude API key), "deepgram"
-  // (speech-to-text key), "projectblue_hook" (secret in the webhook URL). Owner-only writes, never returned by any query.
+  // (speech-to-text key), "projectblue_hook" (secret in the webhook URL),
+  // "google_sa" (the Google service account's JSON key, for reading Sheets). Owner-only writes, never returned by any query.
   integrations: defineTable({
     key: v.string(),
     token: v.string(),
@@ -116,6 +117,54 @@ export default defineSchema({
     clicks: v.number(), // link clicks
     leads: v.number(),
   }).index("by_account_date", ["accountId", "date"]),
+
+  // Google Sheets that hold job applications (one per role). Filled from the
+  // hiring directory sheet plus the defaults in convex/hiring.ts.
+  hiringSheets: defineTable({
+    sheetId: v.string(),
+    role: v.string(),
+    count: v.optional(v.number()),
+    lastSyncAt: v.optional(v.number()),
+    lastError: v.optional(v.string()),
+  }).index("by_sheetId", ["sheetId"]),
+
+  // One row per application, copied from the role's sheet. Replaced on every
+  // sync, so nothing the team decides is stored here (see applicantReviews).
+  applicants: defineTable({
+    submissionId: v.string(),
+    sheetId: v.string(),
+    role: v.string(),
+    submittedAt: v.optional(v.number()),
+    name: v.string(),
+    email: v.optional(v.string()),
+    phone: v.optional(v.string()),
+    location: v.optional(v.string()),
+    videoUrl: v.optional(v.string()),
+    startWhen: v.optional(v.string()),
+    heardFrom: v.optional(v.string()),
+    earnsNow: v.optional(v.string()),
+    wantsToEarn: v.optional(v.string()),
+    worksEst: v.optional(v.string()),
+    skills: v.array(v.object({ label: v.string(), level: v.string() })),
+    answers: v.array(v.object({ q: v.string(), a: v.string() })),
+    syncedAt: v.number(),
+  })
+    .index("by_submissionId", ["submissionId"])
+    .index("by_role", ["role"]),
+
+  // What the team decided about an applicant, plus Claude's first read.
+  applicantReviews: defineTable({
+    submissionId: v.string(),
+    // new | shortlist | interview | test | hired | rejected
+    stage: v.string(),
+    rating: v.optional(v.number()), // 1-5 stars, given by a person
+    notes: v.optional(v.string()),
+    updatedAt: v.number(),
+    updatedBy: v.optional(v.string()),
+    aiScore: v.optional(v.number()), // 1-10
+    aiReason: v.optional(v.string()),
+    aiAt: v.optional(v.number()),
+  }).index("by_submissionId", ["submissionId"]),
 
   // Dialer calls reported by Project Blue's webhook, keyed by the prospect's
   // number so a brief can find the setting call.

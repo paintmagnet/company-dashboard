@@ -8,8 +8,8 @@ import Access from "./pages/Access";
 import AdsPage from "./pages/AdsPage";
 import ClaimOwner from "./pages/ClaimOwner";
 import CalendarPage from "./pages/CalendarPage";
-import ComingSoon from "./pages/ComingSoon";
 import Connections from "./pages/Connections";
+import HiringPage from "./pages/HiringPage";
 import Login from "./pages/Login";
 
 function Centered({ children }: { children: React.ReactNode }) {
@@ -53,7 +53,7 @@ export default function App() {
             path={p.path + "/*"}
             element={
               p.key === "hiring" ? (
-                <ComingSoon page={p.key} />
+                <HiringPage isOwner={me.role === "owner"} />
               ) : p.key === "ads" ? (
                 <AdsPage isOwner={me.role === "owner"} />
               ) : (

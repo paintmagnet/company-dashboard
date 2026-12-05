@@ -1,7 +1,7 @@
 # Paint Magnet company dashboard
 
-Internal web app for Paint Magnet (painting-contractor marketing agency). Three
-areas behind one login: Agency calendar, Clients calendar, Hiring. The full
+Internal web app for Paint Magnet (painting-contractor marketing agency), one
+login: Agency calendar, Clients calendar, Ad accounts, Hiring. The full
 build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 
 ## Status
@@ -16,9 +16,13 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   untested on live data. Needs a Claude API key on /connections, and either
   GHL call transcripts or a Deepgram key (on 2026-12-05 GHL returned no
   transcript for any of five recorded setting calls checked, only recordings).
-- Not started: Hiring (still a placeholder), and the pages the
-  owner wants carried over from the Detail Magnet dashboard (client overview,
-  ad accounts, ...). Get the list from the owner before building those.
+- Step 5 (Hiring page, `convex/hiring.ts` + `convex/hiringSync.ts`): built,
+  untested on live data. Needs a Google service-account JSON key on
+  /connections and the application sheets shared with that account as Viewer.
+- Not started: B2B sales and B2B setting pages (from the "Paint Magnet - Sales
+  Calls", "Paint Magnet - Leads" and "B2B Setter Performance Tracker" sheets,
+  same Google access), and whatever else is on the Detail Magnet dashboard
+  (client overview, ...): get that list or a link from the owner.
 
 ## Stack
 - Backend/DB/hosting: Convex. Project `company-dashboard`, team `thepaintmagnet`.
@@ -80,6 +84,17 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   land in `calls`, keyed by the prospect's last 10 phone digits;
   `call.recording_ready` carries `transcript` and `recording_url`. Briefs try a
   Project Blue call first, then GHL. The secret is the `projectblue_hook` row.
+
+## Hiring
+- Source: Google Sheets in the Paint Magnet Drive. A directory sheet links to
+  one Jotform-export sheet per role (IDs in `convex/hiring.ts`). `hiringSync.run`
+  (Node runtime, every 5 minutes and on Refresh) signs in as the service
+  account, reads each role's first non-"Test Task" tab and upserts `applicants`
+  by Submission ID.
+- The sheets hold no status. Stage, stars and notes live in `applicantReviews`
+  so a sync never overwrites a decision.
+- With a Claude key, each new applicant gets a 1-10 fit score from the written
+  answers (`claude-haiku-5-5`); the UI says Claude has not watched the video.
 
 ## Meta sync (`convex/meta.ts`, `convex/ads.ts`)
 - One token (`integrations` row, key `meta`) for all ad accounts. Every 30
