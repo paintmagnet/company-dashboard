@@ -352,6 +352,22 @@ export const syncLocation = internalAction({
       for (let i = 0; i < gone.length; i += 100) {
         await ctx.runMutation(internal.ghl.removeMissing, { ghlIds: gone.slice(i, i + 100) });
       }
+      // Upcoming sales calls get an AI brief of the setting call behind them.
+      if (conn.kind === "agency") {
+        const candidates = events
+          .filter((e) => {
+            const cat = categoryFor("agency", e.calendarName);
+            const start = ms(e.startTime) ?? 0;
+            return (
+              (cat === "discovery" || cat === "followup") &&
+              e.contactId !== undefined &&
+              e.appointmentStatus !== "cancelled" &&
+              start > now - DAY
+            );
+          })
+          .map((e) => ({ ghlId: e.id, locationId, contactId: e.contactId! }));
+        if (candidates.length > 0) await ctx.runMutation(internal.briefs.enqueue, { candidates });
+      }
       await ctx.runMutation(internal.ghl.finish, {
         connectionId: args.connectionId,
         ok: true,

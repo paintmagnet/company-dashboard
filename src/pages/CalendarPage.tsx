@@ -1,15 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "convex/react";
-import { ChevronLeft, ChevronRight, ExternalLink, Mail, MapPin, Phone, RefreshCw, Video, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, FileText, Mail, MapPin, Phone, RefreshCw, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
 import { errorMessage } from "../lib/pages";
 
 type Kind = "agency" | "client";
 
+type Brief = {
+  status: string;
+  error: string | null;
+  callAt: number | null;
+  callSeconds: number | null;
+  sections: {
+    overview: string;
+    company: string;
+    goals: string;
+    situation: string;
+    objections: string[];
+    talkingPoints: string[];
+  } | null;
+};
+
 type Appt = {
   _id: string;
+  ghlId: string;
+  brief: Brief | null;
   locationId: string;
   locationName: string;
   calendarName: string;
@@ -110,7 +127,10 @@ function Card({ a, cat, showClient, onOpen }: { a: Appt; cat: Cat | undefined; s
         <span className="font-medium text-zinc-500">{time(a.startTime)}</span>
         {a.status !== "confirmed" && st && <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${st.cls}`}>{st.label}</span>}
       </div>
-      <div className={`mt-0.5 truncate text-sm font-medium ${off ? "line-through" : ""}`}>{a.contactName ?? a.title}</div>
+      <div className={`mt-0.5 flex items-center gap-1 text-sm font-medium ${off ? "line-through" : ""}`}>
+        <span className="truncate">{a.contactName ?? a.title}</span>
+        {a.brief?.status === "ready" && <FileText size={12} className="shrink-0 text-zinc-400" aria-label="Brief ready" />}
+      </div>
       <div className="truncate text-zinc-500">
         {[showClient ? a.locationName : null, a.company, cat?.label, [a.city, a.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
       </div>
@@ -127,6 +147,68 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+const BRIEF_BLOCKS = [
+  { key: "overview", label: "Overview", cls: "border-zinc-300 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800/60" },
+  { key: "company", label: "About the company", cls: "border-sky-300 bg-sky-50 dark:border-sky-800 dark:bg-sky-950/50" },
+  { key: "goals", label: "Their goals", cls: "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/50" },
+  { key: "situation", label: "Current situation", cls: "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/50" },
+  { key: "objections", label: "Objections that may come up", cls: "border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/50" },
+  { key: "talkingPoints", label: "Points to touch on", cls: "border-violet-300 bg-violet-50 dark:border-violet-800 dark:bg-violet-950/50" },
+] as const;
+
+function BriefPanel({ a }: { a: Appt }) {
+  const regenerate = useMutation(api.briefs.regenerate);
+  const again = (label: string) => (
+    <button
+      className="text-xs text-zinc-500 underline-offset-2 hover:underline"
+      onClick={() => regenerate({ ghlId: a.ghlId }).then(() => toast.success("Writing the brief")).catch((e) => toast.error(errorMessage(e)))}
+    >
+      {label}
+    </button>
+  );
+  const b = a.brief;
+  return (
+    <section className="mt-5">
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold"><FileText size={15} /> Call brief</h3>
+        {b?.status === "ready" ? again("Write again") : b?.status === "pending" ? null : again(b ? "Try again" : "Write the brief")}
+      </div>
+      {b === null ? (
+        <p className="text-sm text-zinc-500">No brief yet for this call.</p>
+      ) : b.status === "pending" ? (
+        <p className="text-sm text-zinc-500">Reading the setting call and writing the brief…</p>
+      ) : b.status !== "ready" || b.sections === null ? (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          No brief: {b.error ?? "it could not be written."}
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {BRIEF_BLOCKS.map((blk) => {
+            const val = b.sections![blk.key];
+            return (
+              <div key={blk.key} className={`rounded-lg border-l-4 p-3 ${blk.cls}`}>
+                <div className="text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-300">{blk.label}</div>
+                {Array.isArray(val) ? (
+                  val.length === 0 ? <p className="mt-1 text-sm">None came up on the call.</p> : (
+                    <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{val.map((x) => <li key={x}>{x}</li>)}</ul>
+                  )
+                ) : (
+                  <p className="mt-1 text-sm">{val}</p>
+                )}
+              </div>
+            );
+          })}
+          {b.callAt !== null && (
+            <p className="text-xs text-zinc-400">
+              Written by Claude from the {Math.round((b.callSeconds ?? 0) / 60)}-minute call on {new Date(b.callAt).toLocaleDateString([], { month: "short", day: "numeric" })}. Check anything important against the recording.
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Details({ a, cat, onClose }: { a: Appt; cat: Cat | undefined; onClose: () => void }) {
   const st = STATUS[a.status] ?? { label: a.status, cls: "bg-zinc-100 text-zinc-600" };
   const start = new Date(a.startTime);
@@ -139,7 +221,7 @@ function Details({ a, cat, onClose }: { a: Appt; cat: Cat | undefined; onClose: 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
       <aside
-        className="h-full w-full max-w-md overflow-y-auto border-l border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="h-full w-full max-w-xl overflow-y-auto border-l border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -170,6 +252,8 @@ function Details({ a, cat, onClose }: { a: Appt; cat: Cat | undefined; onClose: 
           {a.email && <a className="btn" href={`mailto:${a.email}`}><Mail size={15} />Email</a>}
           {isLink && <a className="btn-primary" href={a.address!} target="_blank" rel="noreferrer"><Video size={15} />Join meeting</a>}
         </div>
+
+        {(a.category === "discovery" || a.category === "followup") && <BriefPanel a={a} />}
 
         <dl className="mt-4 divide-y divide-zinc-100 dark:divide-zinc-800">
           {a.email && <Row label="Email">{a.email}</Row>}
@@ -376,6 +460,7 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
                         >
                           <span className="shrink-0 font-medium">{time(a.startTime).replace(":00", "").replace(" ", "").toLowerCase()}</span>
                           <span className="truncate">{a.contactName ?? a.title}{kind === "client" ? ` · ${a.locationName}` : ""}</span>
+                          {a.brief?.status === "ready" && <FileText size={11} className="ml-auto shrink-0" aria-label="Brief ready" />}
                         </button>
                       );
                     })}
@@ -441,7 +526,10 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
           </div>
         </div>
       )}
-      {open && <Details a={open} cat={catOf(open)} onClose={() => setOpen(null)} />}
+      {open && (() => {
+        const live = (data ?? []).find((x) => x._id === open._id) ?? open;
+        return <Details a={live} cat={catOf(live)} onClose={() => setOpen(null)} />;
+      })()}
     </div>
   );
 }

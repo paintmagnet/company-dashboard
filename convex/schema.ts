@@ -72,8 +72,9 @@ export default defineSchema({
     eventCount: v.optional(v.number()),
   }).index("by_locationId", ["locationId"]),
 
-  // Third-party logins that are not per-sub-account. key "meta" holds the Meta
-  // access token: owner-only writes, never returned by any query.
+  // Third-party keys that are not per-sub-account, one row per key name:
+  // "meta" (Meta access token), "anthropic" (Claude API key), "deepgram"
+  // (speech-to-text key). Owner-only writes, never returned by any query.
   integrations: defineTable({
     key: v.string(),
     token: v.string(),
@@ -115,6 +116,33 @@ export default defineSchema({
     clicks: v.number(), // link clicks
     leads: v.number(),
   }).index("by_account_date", ["accountId", "date"]),
+
+  // AI brief of the setting call behind a booked sales call. Kept apart from
+  // `appointments` because the GHL sync replaces those rows wholesale.
+  briefs: defineTable({
+    ghlId: v.string(), // the appointment
+    locationId: v.string(),
+    contactId: v.string(),
+    // pending | ready | no_call | failed
+    status: v.string(),
+    error: v.optional(v.string()),
+    attempts: v.number(),
+    updatedAt: v.number(),
+    callAt: v.optional(v.number()),
+    callSeconds: v.optional(v.number()),
+    transcriptSource: v.optional(v.string()), // ghl | deepgram
+    transcript: v.optional(v.string()),
+    sections: v.optional(
+      v.object({
+        overview: v.string(),
+        company: v.string(),
+        goals: v.string(),
+        situation: v.string(),
+        objections: v.array(v.string()),
+        talkingPoints: v.array(v.string()),
+      }),
+    ),
+  }).index("by_ghlId", ["ghlId"]),
 
   appointments: defineTable(appointmentFields)
     .index("by_ghlId", ["ghlId"])

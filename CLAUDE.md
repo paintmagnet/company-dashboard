@@ -12,7 +12,11 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - Step 3 (Meta Ads sync + Ad accounts page, page key `ads`): built. Shows
   "Not connected yet" until the owner pastes a Meta system-user token
   (`ads_read`) on /connections.
-- Not started: AI call briefs, Hiring (still a placeholder), and the pages the
+- Step 4 (AI call briefs, `convex/briefs.ts` + `convex/briefAction.ts`): built,
+  untested on live data. Needs a Claude API key on /connections, and either
+  GHL call transcripts or a Deepgram key (on 2026-12-05 GHL returned no
+  transcript for any of five recorded setting calls checked, only recordings).
+- Not started: Hiring (still a placeholder), and the pages the
   owner wants carried over from the Detail Magnet dashboard (client overview,
   ad accounts, ...). Get the list from the owner before building those.
 
@@ -62,6 +66,15 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   on a webhook poke, and from the Refresh button. The UI is live through
   Convex queries; sync errors are shown on the page, never hidden.
 - Calendar name decides the category (`categoryFor`).
+
+## Call briefs
+- After each agency sync, upcoming discovery and follow-up calls with no brief
+  are queued (`briefs.enqueue`). `briefAction.generate` (Node runtime) finds the
+  longest call of 60s+ with that contact up to 30 minutes after the booking,
+  gets GHL's transcript (falls back to Deepgram on the recording), and has
+  Claude return six sections as JSON. Failures and "no call yet" are retried
+  on later syncs (max 6) and shown on the appointment, never hidden.
+- Keys live in `integrations` rows `anthropic` and `deepgram`.
 
 ## Meta sync (`convex/meta.ts`, `convex/ads.ts`)
 - One token (`integrations` row, key `meta`) for all ad accounts. Every 30

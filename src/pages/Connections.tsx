@@ -24,7 +24,7 @@ const PRESETS: Array<{ name: string; locationId: string; kind: Kind }> = [
   { name: "Wagner Painting Services", locationId: "sHoqKjxwmIltjqTNToRL", kind: "client" },
 ];
 
-const SCOPES = ["View Calendars", "View Calendar Events", "View Contacts", "View Custom Fields"];
+const SCOPES = ["View Calendars", "View Calendar Events", "View Contacts", "View Custom Fields", "View Conversations", "View Conversation Messages"];
 
 function Status({ c }: { c: Conn }) {
   if (!c.active) return <span className="text-zinc-400">Paused</span>;
@@ -119,6 +119,74 @@ function MetaSection() {
   );
 }
 
+function KeyBox({ name, title, placeholder, help, set }: { name: "anthropic" | "deepgram"; title: string; placeholder: string; help: React.ReactNode; set: boolean | undefined }) {
+  const saveKey = useMutation(api.briefs.saveKey);
+  const removeKey = useMutation(api.briefs.removeKey);
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        try {
+          await saveKey({ name, token });
+          toast.success(`${title} saved`);
+          setToken("");
+        } catch (err) {
+          toast.error(errorMessage(err));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label className="label flex items-center justify-between">
+        <span>{title}</span>
+        <span className={set ? "text-emerald-600" : "text-zinc-400"}>{set === undefined ? "" : set ? "Saved" : "Not set"}</span>
+      </label>
+      <div className="flex gap-2">
+        <input className="input font-mono" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder={placeholder} required />
+        <button className="btn-primary shrink-0" disabled={busy}>{set ? "Replace" : "Save"}</button>
+        {set && (
+          <button type="button" className="btn shrink-0 text-red-600" onClick={() => window.confirm(`Remove the ${title}?`) && removeKey({ name }).then(() => toast.success("Removed")).catch((e) => toast.error(errorMessage(e)))}>
+            Remove
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-zinc-500">{help}</p>
+    </form>
+  );
+}
+
+function BriefKeys() {
+  const keys = useQuery(api.briefs.keys);
+  return (
+    <div className="card space-y-5 p-5">
+      <div>
+        <h2 className="text-base font-semibold">Call briefs</h2>
+        <p className="mt-1 text-sm text-zinc-500">
+          When a discovery or follow-up call is booked, the dashboard reads the setting call from GoHighLevel and Claude writes a brief into the Agency calendar.
+        </p>
+      </div>
+      <KeyBox
+        name="anthropic"
+        title="Claude API key"
+        placeholder="sk-ant-…"
+        set={keys?.anthropic}
+        help="From the Claude Console, under API keys. Needed for every brief."
+      />
+      <KeyBox
+        name="deepgram"
+        title="Speech-to-text key (Deepgram)"
+        placeholder="Deepgram API key"
+        set={keys?.deepgram}
+        help="Only used when GoHighLevel has no transcript for a call: the recording is then transcribed here instead."
+      />
+    </div>
+  );
+}
+
 export default function Connections() {
   const list: Conn[] | undefined = useQuery(api.connections.list);
   const save = useMutation(api.connections.save);
@@ -144,6 +212,7 @@ export default function Connections() {
       </header>
 
       <MetaSection />
+      <BriefKeys />
 
       <h2 className="pt-2 text-base font-semibold">GoHighLevel sub-accounts</h2>
 
