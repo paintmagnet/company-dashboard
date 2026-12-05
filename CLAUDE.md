@@ -21,7 +21,8 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 ## Deploy
 - Push to `main` -> `.github/workflows/deploy.yml` runs `npx convex deploy`,
   then `npx @convex-dev/static-hosting upload --build --prod`.
-- Needs the repo secret `CONVEX_DEPLOY_KEY` (production deploy key).
+- The Convex production deploy key is stored in the repo secret named `GITHUB`
+  (the workflow maps it to the `CONVEX_DEPLOY_KEY` env var).
 - `convex/_generated` is gitignored and generated in CI. The Claude cloud
   workspace cannot reach Convex, so backend code can't run there; check the
   Actions log after each push (`gh run list`, `gh run view --log-failed`).

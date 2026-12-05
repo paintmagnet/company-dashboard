@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      CONVEX_DEPLOY_KEY: ${{ secrets.GITHUB }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,7 +25,7 @@ jobs:
       - name: Check the deploy key is set
         run: |
           if [ -z "$CONVEX_DEPLOY_KEY" ]; then
-            echo "::error::Add the CONVEX_DEPLOY_KEY repository secret (Convex dashboard > project settings > production deploy key)."
+            echo "::error::Add the GITHUB repository secret holding the Convex production deploy key (Convex dashboard > project settings > production deploy key)."
             exit 1
           fi
       # Pushes functions + schema to production and writes convex/_generated.
