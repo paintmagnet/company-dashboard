@@ -51,7 +51,7 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - `OWNER_EMAIL` (optional): overrides `DEFAULT_OWNER_EMAIL` in `convex/config.ts`.
 
 ## Routes
-- HTTP: `/health`, `POST /ghl/webhook` (a "poke": it only triggers a sync of
+- HTTP: `/health`, `POST /projectblue/webhook`, `POST /ghl/webhook` (a "poke": it only triggers a sync of
   the sub-account named in the body or `?location=`). `/jotform/webhook` comes
   with Hiring. Exact routes win over the static catch-all in `convex/http.ts`.
 - App: `/agency-calendar`, `/calendar`, `/ads`, `/hiring`, and owner-only
@@ -75,6 +75,11 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   Claude return six sections as JSON. Failures and "no call yet" are retried
   on later syncs (max 6) and shown on the appointment, never hidden.
 - Keys live in `integrations` rows `anthropic` and `deepgram`.
+- Project Blue (the team's dialer, app.tryprojectblue.com) posts dialer events
+  to `POST /projectblue/webhook?key=<secret>` (`convex/projectblue.ts`). Calls
+  land in `calls`, keyed by the prospect's last 10 phone digits;
+  `call.recording_ready` carries `transcript` and `recording_url`. Briefs try a
+  Project Blue call first, then GHL. The secret is the `projectblue_hook` row.
 
 ## Meta sync (`convex/meta.ts`, `convex/ads.ts`)
 - One token (`integrations` row, key `meta`) for all ad accounts. Every 30

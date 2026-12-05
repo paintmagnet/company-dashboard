@@ -37,6 +37,42 @@ http.route({
   }),
 });
 
+// Project Blue dialer events (call.ended, call.recording_ready, ...). The
+// secret in ?key= is checked inside the mutation; without it nothing is stored.
+http.route({
+  path: "/projectblue/webhook",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const key = new URL(request.url).searchParams.get("key") ?? "";
+    let b: Record<string, unknown>;
+    try {
+      b = (await request.json()) as Record<string, unknown>;
+    } catch {
+      return new Response("bad request", { status: 400 });
+    }
+    const str = (x: unknown) => (typeof x === "string" && x.trim() !== "" ? x : undefined);
+    const pbId = str(b.id);
+    const event = str(b.event);
+    if (key === "" || pbId === undefined || event === undefined) return new Response("bad request", { status: 400 });
+    const at = Date.parse(str(b.answered_at) ?? str(b.occurred_at) ?? "");
+    const ok: boolean = await ctx.runMutation(internal.projectblue.ingest, {
+      key,
+      pbId,
+      event,
+      from: str(b.from_number),
+      to: str(b.to_number),
+      direction: str(b.direction),
+      status: str(b.status),
+      durationSeconds: typeof b.duration_seconds === "number" ? b.duration_seconds : undefined,
+      at: Number.isNaN(at) ? Date.now() : at,
+      recordingUrl: str(b.recording_url),
+      transcript: str(b.transcript)?.slice(0, 200_000),
+      disposition: str(b.disposition),
+    });
+    return new Response(ok ? "ok" : "forbidden", { status: ok ? 200 : 403 });
+  }),
+});
+
 // The Jotform receiver (/jotform/webhook) is added with the Hiring step.
 
 // Exact routes above win; everything else serves the dashboard.

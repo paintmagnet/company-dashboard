@@ -74,7 +74,7 @@ export default defineSchema({
 
   // Third-party keys that are not per-sub-account, one row per key name:
   // "meta" (Meta access token), "anthropic" (Claude API key), "deepgram"
-  // (speech-to-text key). Owner-only writes, never returned by any query.
+  // (speech-to-text key), "projectblue_hook" (secret in the webhook URL). Owner-only writes, never returned by any query.
   integrations: defineTable({
     key: v.string(),
     token: v.string(),
@@ -117,6 +117,22 @@ export default defineSchema({
     leads: v.number(),
   }).index("by_account_date", ["accountId", "date"]),
 
+  // Dialer calls reported by Project Blue's webhook, keyed by the prospect's
+  // number so a brief can find the setting call.
+  calls: defineTable({
+    pbId: v.string(),
+    phone: v.string(), // last 10 digits of the prospect's number
+    direction: v.optional(v.string()),
+    status: v.optional(v.string()),
+    durationSeconds: v.optional(v.number()),
+    at: v.number(),
+    recordingUrl: v.optional(v.string()),
+    transcript: v.optional(v.string()),
+    disposition: v.optional(v.string()),
+  })
+    .index("by_pbId", ["pbId"])
+    .index("by_phone", ["phone"]),
+
   // AI brief of the setting call behind a booked sales call. Kept apart from
   // `appointments` because the GHL sync replaces those rows wholesale.
   briefs: defineTable({
@@ -130,7 +146,7 @@ export default defineSchema({
     updatedAt: v.number(),
     callAt: v.optional(v.number()),
     callSeconds: v.optional(v.number()),
-    transcriptSource: v.optional(v.string()), // ghl | deepgram
+    transcriptSource: v.optional(v.string()), // projectblue | ghl | deepgram
     transcript: v.optional(v.string()),
     sections: v.optional(
       v.object({

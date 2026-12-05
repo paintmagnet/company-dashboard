@@ -159,6 +159,41 @@ function KeyBox({ name, title, placeholder, help, set }: { name: "anthropic" | "
   );
 }
 
+function ProjectBlue() {
+  const st = useQuery(api.projectblue.status);
+  const enable = useMutation(api.projectblue.enable);
+  const disable = useMutation(api.projectblue.disable);
+  const run = (p: Promise<unknown>, ok: string) => p.then(() => toast.success(ok)).catch((e) => toast.error(errorMessage(e)));
+  return (
+    <div className="space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium">Project Blue dialer</span>
+        <span className={`text-xs ${st?.enabled && st.lastEventAt ? "text-emerald-600" : "text-zinc-400"}`}>
+          {st === undefined ? "" : !st.enabled ? "Not connected" : st.lastEventAt === null ? "Waiting for the first call" : `Receiving calls · ${st.calls} stored, ${st.withTranscript} with a transcript`}
+        </span>
+      </div>
+      {st?.enabled ? (
+        <>
+          <div className="flex gap-2">
+            <input className="input font-mono text-xs" readOnly value={st.url} onFocus={(e) => e.target.select()} />
+            <button type="button" className="btn-primary shrink-0" onClick={() => navigator.clipboard.writeText(st.url).then(() => toast.success("Webhook URL copied"))}>Copy</button>
+            <button type="button" className="btn shrink-0 text-red-600" onClick={() => window.confirm("Disconnect Project Blue? New calls stop arriving.") && run(disable({}), "Disconnected")}>Disconnect</button>
+          </div>
+          <p className="text-xs text-zinc-500">
+            In Project Blue, open Settings, then Developers, click "Add endpoint", paste this URL and tick the dialer events
+            (call.ended and call.recording_ready). Treat the URL like a password.
+          </p>
+        </>
+      ) : (
+        <>
+          <button type="button" className="btn-primary" onClick={() => run(enable({}), "Webhook URL created")}>Create webhook URL</button>
+          <p className="text-xs text-zinc-500">Calls made on the Project Blue dialer arrive with their recording and transcript, so briefs need no extra transcription.</p>
+        </>
+      )}
+    </div>
+  );
+}
+
 function BriefKeys() {
   const keys = useQuery(api.briefs.keys);
   return (
@@ -181,8 +216,9 @@ function BriefKeys() {
         title="Speech-to-text key (Deepgram)"
         placeholder="Deepgram API key"
         set={keys?.deepgram}
-        help="Only used when GoHighLevel has no transcript for a call: the recording is then transcribed here instead."
+        help="Optional. Only used when neither Project Blue nor GoHighLevel has a transcript for a call: the recording is then transcribed here instead."
       />
+      <ProjectBlue />
     </div>
   );
 }

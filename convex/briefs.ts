@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireOwner, requirePage } from "./lib/permissions";
+import { phoneKey } from "./projectblue";
 
 const MAX_ATTEMPTS = 6;
 const RETRY_AFTER = 20 * 60 * 1000;
@@ -52,6 +53,7 @@ export const context = internalQuery({
     ghlToken: string;
     anthropicKey: string | null;
     deepgramKey: string | null;
+    pbCalls: Array<{ at: number; seconds: number; transcript: string | null; recordingUrl: string | null }>;
   } | null> => {
     const appointment = await ctx.db
       .query("appointments")
@@ -65,7 +67,18 @@ export const context = internalQuery({
     if (conn === null) return null;
     const key = async (name: string) =>
       (await ctx.db.query("integrations").withIndex("by_key", (q) => q.eq("key", name)).unique())?.token ?? null;
+    const phone = phoneKey(appointment.phone);
+    const pb =
+      phone === null
+        ? []
+        : await ctx.db.query("calls").withIndex("by_phone", (q) => q.eq("phone", phone)).collect();
     return {
+      pbCalls: pb.map((c) => ({
+        at: c.at,
+        seconds: c.durationSeconds ?? 0,
+        transcript: c.transcript ?? null,
+        recordingUrl: c.recordingUrl ?? null,
+      })),
       appointment,
       ghlToken: conn.token,
       anthropicKey: await key("anthropic"),

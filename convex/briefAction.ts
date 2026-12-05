@@ -30,7 +30,43 @@ type Ctx = {
   ghlToken: string;
   anthropicKey: string | null;
   deepgramKey: string | null;
+  pbCalls: Array<{ at: number; seconds: number; transcript: string | null; recordingUrl: string | null }>;
 };
+
+async function deepgram(key: string, body: BodyInit, contentType: string): Promise<string> {
+  const dg = await fetch("https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&diarize=true&punctuate=true", {
+    method: "POST",
+    headers: { Authorization: `Token ${key}`, "Content-Type": contentType },
+    body,
+  });
+  if (!dg.ok) throw new Error(`Speech-to-text failed (${dg.status}): ${(await dg.text()).slice(0, 160)}`);
+  const out = (await dg.json()) as {
+    results?: { channels?: Array<{ alternatives?: Array<{ transcript?: string; paragraphs?: { transcript?: string } }> }> };
+  };
+  const alt = out.results?.channels?.[0]?.alternatives?.[0];
+  const text = (alt?.paragraphs?.transcript ?? alt?.transcript ?? "").trim();
+  if (text.length < 200) throw new Error("The recording had too little speech to brief.");
+  return text;
+}
+
+/** A setting call made on the Project Blue dialer, if there is one with something to read. */
+async function fromProjectBlue(
+  c: Ctx,
+): Promise<{ at: number; seconds: number; text: string; source: string } | null> {
+  const cutoff = (c.appointment.bookedAt ?? c.appointment.startTime) + 30 * 60 * 1000;
+  const real = c.pbCalls.filter((x) => x.seconds >= MIN_CALL_SECONDS && (x.transcript || x.recordingUrl));
+  const before = real.filter((x) => x.at <= cutoff);
+  const best = (before.length > 0 ? before : real).sort((x, y) => y.seconds - x.seconds)[0];
+  if (best === undefined) return null;
+  if (best.transcript && best.transcript.length > 200) {
+    return { at: best.at, seconds: best.seconds, text: best.transcript, source: "projectblue" };
+  }
+  if (best.recordingUrl && c.deepgramKey !== null) {
+    const text = await deepgram(c.deepgramKey, JSON.stringify({ url: best.recordingUrl }), "application/json");
+    return { at: best.at, seconds: best.seconds, text, source: "deepgram" };
+  }
+  return null;
+}
 
 async function ghl(token: string, path: string, version = "2021-04-15"): Promise<Response> {
   return await fetch(GHL + path, {
@@ -84,19 +120,7 @@ async function transcriptFor(c: Ctx, messageId: string): Promise<{ text: string;
   }
   const rec = await ghl(ghlToken, `/conversations/messages/${messageId}/locations/${a.locationId}/recording`);
   if (!rec.ok) throw new Error(`GHL ${rec.status} while downloading the call recording`);
-  const audio = await rec.arrayBuffer();
-  const dg = await fetch("https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&diarize=true&punctuate=true", {
-    method: "POST",
-    headers: { Authorization: `Token ${deepgramKey}`, "Content-Type": rec.headers.get("content-type") ?? "audio/wav" },
-    body: audio,
-  });
-  if (!dg.ok) throw new Error(`Speech-to-text failed (${dg.status}): ${(await dg.text()).slice(0, 160)}`);
-  const out = (await dg.json()) as {
-    results?: { channels?: Array<{ alternatives?: Array<{ transcript?: string; paragraphs?: { transcript?: string } }> }> };
-  };
-  const alt = out.results?.channels?.[0]?.alternatives?.[0];
-  const text = (alt?.paragraphs?.transcript ?? alt?.transcript ?? "").trim();
-  if (text.length < 200) throw new Error("The recording had too little speech to brief.");
+  const text = await deepgram(deepgramKey, await rec.arrayBuffer(), rec.headers.get("content-type") ?? "audio/wav");
   return { text, source: "deepgram" };
 }
 
@@ -165,12 +189,26 @@ export const generate = internalAction({
     try {
       if (c.anthropicKey === null) throw new Error("No Claude API key yet. Add one on the Connections page.");
       if (!c.appointment.contactId) throw new Error("This appointment has no contact.");
+      const pb = await fromProjectBlue(c);
+      if (pb !== null) {
+        const sections = await writeBrief(c, pb.text);
+        await ctx.runMutation(internal.briefs.save, {
+          ghlId: args.ghlId,
+          status: "ready",
+          callAt: pb.at,
+          callSeconds: pb.seconds,
+          transcriptSource: pb.source,
+          transcript: pb.text.slice(0, 100_000),
+          sections,
+        });
+        return null;
+      }
       const call = await findCall(c);
       if (call === null) {
         await ctx.runMutation(internal.briefs.save, {
           ghlId: args.ghlId,
           status: "no_call",
-          error: "No call of a minute or longer with this prospect was found in GHL yet.",
+          error: "No call of a minute or longer with this prospect was found yet in Project Blue or GHL.",
         });
         return null;
       }
