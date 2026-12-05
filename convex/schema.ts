@@ -219,7 +219,7 @@ export default defineSchema({
   // What the team decided about an applicant, plus Claude's first read.
   applicantReviews: defineTable({
     submissionId: v.string(),
-    // new | shortlist | interview | test | hired | rejected
+    // see STAGES in convex/hiring.ts
     stage: v.string(),
     rating: v.optional(v.number()), // 1-5 stars, given by a person
     notes: v.optional(v.string()),
@@ -228,6 +228,13 @@ export default defineSchema({
     aiScore: v.optional(v.number()), // 1-10
     aiReason: v.optional(v.string()),
     aiAt: v.optional(v.number()),
+  }).index("by_submissionId", ["submissionId"]),
+
+  applicantNotes: defineTable({
+    submissionId: v.string(),
+    text: v.string(),
+    by: v.optional(v.string()),
+    at: v.number(),
   }).index("by_submissionId", ["submissionId"]),
 
   // Dialer calls reported by Project Blue's webhook, keyed by the prospect's

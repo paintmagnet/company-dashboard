@@ -3,7 +3,7 @@
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
-import { DIRECTORY_SHEET } from "./hiring";
+import { CRITERIA, DIRECTORY_SHEET } from "./hiring";
 import { googleToken, sheetsGet } from "./lib/google";
 
 const CLAUDE_MODEL = "claude-haiku-5-5";
@@ -127,15 +127,6 @@ function parseSheet(sheetId: string, role: string, values: string[][]): Row[] {
   return rows;
 }
 
-const CRITERIA: Record<string, string> = {
-  "Client Sales Rep":
-    "Books painting estimates for US homeowners by phone (B2C appointment setting). Prior B2C setting or phone sales experience is strongly preferred. Must work US Eastern hours.",
-  "B2B Setter": "Calls US painting contractors who filled in a form and books them onto a sales call. Phone sales or setting experience matters most. Must work US Eastern hours.",
-  "Video Editor": "Edits short Meta ad videos for painting companies. Editing skill, speed and willingness to do a test task matter most.",
-  "Media Buyer": "Runs Meta ads for local service businesses. Hands-on Ads Manager experience across several accounts matters most.",
-  "Virtual Assistant": "Operations support. Proven GoHighLevel automation-building experience and experience with US clients matter most.",
-};
-
 /** Claude's first read of the written answers: a 1-10 fit score and why. It cannot watch the video. */
 async function score(key: string, a: Doc<"applicants">): Promise<{ score: number; reason: string } | null> {
   const profile = [
@@ -149,7 +140,7 @@ async function score(key: string, a: Doc<"applicants">): Promise<{ score: number
   ].join("\n");
   const prompt = `You screen job applications for Paint Magnet, a marketing agency for US painting contractors.
 
-The role: ${a.role}. ${CRITERIA[a.role] ?? ""}
+The role: ${a.role}. What we look for: ${(CRITERIA[a.role] ?? []).join("; ")}.
 
 Judge only what is written below: relevant experience, how clearly and fluently they write in English, and practical fit (hours, start date, pay expectations). You cannot see their intro video, so do not comment on it.
 

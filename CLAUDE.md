@@ -99,8 +99,13 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   (Node runtime, every 5 minutes and on Refresh) signs in as the service
   account, reads each role's first non-"Test Task" tab and upserts `applicants`
   by Submission ID.
-- The sheets hold no status. Stage, stars and notes live in `applicantReviews`
-  so a sync never overwrites a decision.
+- The sheets hold no status. Stage and Claude's score live in `applicantReviews`
+  and notes in `applicantNotes`, so a sync never overwrites a decision.
+- The page follows the owner's Detail Magnet HR dashboard (screenshots sent
+  2026-12-06): overview tiles and gradient role cards with stage counts, a
+  pipeline per role with stage tabs (`STAGES` in `convex/hiring.ts`), applicant
+  cards, and a side panel (test task, intro video, contact, tools, pay, notes).
+  Not built: "Send interview invite" email and "Submitted test task" filter.
 - With a Claude key, each new applicant gets a 1-10 fit score from the written
   answers (`claude-haiku-5-5`); the UI says Claude has not watched the video.
 

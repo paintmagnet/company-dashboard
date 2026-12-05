@@ -5,7 +5,18 @@ import { internalMutation, internalQuery, mutation, query, type QueryCtx } from 
 import { requireOwner, requirePage } from "./lib/permissions";
 
 const SA = "google_sa";
-export const STAGES = ["new", "shortlist", "interview", "test", "hired", "rejected"] as const;
+export const STAGES = ["new", "qualified", "contacted", "interview_sent", "interview_booked", "hired", "fired", "rejected", "backup"] as const;
+// Stage names used before the pipeline was widened.
+const OLD_STAGES: Record<string, string> = { shortlist: "qualified", interview: "interview_booked", test: "contacted" };
+
+/** What a good applicant looks like per role. Shown on the page and given to Claude for the fit score. */
+export const CRITERIA: Record<string, string[]> = {
+  "Client Sales Rep": ["Has booked appointments or sold by phone to homeowners (B2C) before", "Can work US Eastern hours", "Clear, confident spoken English in the intro video", "Can start within two weeks"],
+  "B2B Setter": ["Phone sales or appointment-setting experience with business owners", "Can work US Eastern hours", "Clear, confident spoken English in the intro video", "Comfortable with a dialer and a CRM (GoHighLevel a plus)"],
+  "Video Editor": ["Has edited short ads for social media", "Willing to do a test edit", "Fast turnaround and takes revisions well"],
+  "Media Buyer": ["Has run Meta ads hands-on across several accounts", "Local service business experience", "Can explain results in plain numbers"],
+  "Virtual Assistant": ["Has built GoHighLevel automations", "Has worked with US clients", "Comfortable in Slack and Google Sheets"],
+};
 
 /** "Hiring Applications" directory sheet in the Paint Magnet Drive. */
 export const DIRECTORY_SHEET = "1nckXjv7clBR_mATDCpfr1KnXQc0i4rA-W5TQ3eTATiU";
@@ -46,6 +57,10 @@ export const list = query({
     await requirePage(ctx, "hiring");
     const applicants = await ctx.db.query("applicants").collect();
     const reviews = new Map((await ctx.db.query("applicantReviews").collect()).map((r) => [r.submissionId, r]));
+    const notes = new Map<string, Array<{ id: string; text: string; by: string | null; at: number }>>();
+    for (const n of await ctx.db.query("applicantNotes").collect()) {
+      notes.set(n.submissionId, [...(notes.get(n.submissionId) ?? []), { id: n._id, text: n.text, by: n.by ?? null, at: n.at }]);
+    }
     return applicants
       .map((a) => {
         const r = reviews.get(a.submissionId);
@@ -65,9 +80,12 @@ export const list = query({
           worksEst: a.worksEst ?? null,
           skills: a.skills,
           answers: a.answers,
-          stage: r?.stage ?? "new",
+          stage: OLD_STAGES[r?.stage ?? ""] ?? r?.stage ?? "new",
           rating: r?.rating ?? null,
-          notes: r?.notes ?? "",
+          notes: [
+            ...(r?.notes ? [{ id: "first", text: r.notes, by: r.updatedBy ?? null, at: r.updatedAt }] : []),
+            ...(notes.get(a.submissionId) ?? []),
+          ],
           aiScore: r?.aiScore ?? null,
           aiReason: r?.aiReason ?? null,
         };
@@ -85,6 +103,8 @@ export const sources = query({
     const sheets = await ctx.db.query("hiringSheets").collect();
     return {
       connected: sa !== null,
+      scoring: (await ctx.db.query("integrations").withIndex("by_key", (q) => q.eq("key", "anthropic")).unique()) !== null,
+      criteria: CRITERIA,
       lastSyncAt: sa?.lastSyncAt ?? null,
       lastSyncOk: sa?.lastSyncOk ?? null,
       lastError: sa?.lastError ?? null,
@@ -129,6 +149,19 @@ export const update = mutation({
     };
     if (existing === null) await ctx.db.insert("applicantReviews", { submissionId: args.submissionId, stage: "new", ...patch });
     else await ctx.db.patch("applicantReviews", existing._id, patch);
+    return null;
+  },
+});
+
+export const addNote = mutation({
+  args: { submissionId: v.string(), text: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePage(ctx, "hiring");
+    const text = args.text.trim().slice(0, 4000);
+    if (text === "") throw new ConvexError("Write the note first");
+    const applicant = await ctx.db.query("applicants").withIndex("by_submissionId", (q) => q.eq("submissionId", args.submissionId)).unique();
+    if (applicant === null) throw new ConvexError("Applicant not found");
+    await ctx.db.insert("applicantNotes", { submissionId: args.submissionId, text, by: me.name, at: Date.now() });
     return null;
   },
 });
