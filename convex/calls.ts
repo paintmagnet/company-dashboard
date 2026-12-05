@@ -130,7 +130,7 @@ export const syncAll = internalAction({
         }
         for (const r of rows.values()) {
           if (r.who === "unassigned") r.name = "No user recorded";
-          else if (r.name === r.who) r.name = `GHL user ${r.who.slice(0, 6)}`;
+          else if (r.name === r.who) r.name = `GHL user not on the team list (${r.who.slice(0, 6)})`;
         }
         const list = [...rows.values()];
         for (let i = 0; i < Math.max(1, list.length); i += 300) {

@@ -77,7 +77,7 @@ export default function SettersPage({ isOwner }: { isOwner: boolean }) {
   const people = ids.map((who) => {
     const mine = rows.filter((r) => r.who === who);
     return { who, name: mine[0].name, ...add(mine), activeDays: mine.filter((r) => r.dials > 0).length, byDay: new Map(mine.map((r) => [r.day, r])) };
-  }).sort((a, b) => b.dials - a.dials);
+  }).filter((p) => p.dials > 0).sort((a, b) => b.dials - a.dials);
   const maxDials = Math.max(1, ...people.map((p) => p.dials));
   const maxCell = Math.max(1, ...rows.map((r) => r.dials));
 
