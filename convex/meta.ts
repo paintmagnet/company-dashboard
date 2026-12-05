@@ -5,7 +5,7 @@ import { internalAction, internalMutation, internalQuery } from "./_generated/se
 // Meta rejects unversioned Ads calls as "deprecated", so the version is pinned.
 // When Meta retires it, the sync error names the version to move to.
 const GRAPH = "https://graph.facebook.com/v27.0";
-const DAYS_BACK = 34;
+const DAYS_BACK = 62; // two full 30-day periods, so "last 30 days" can be compared with the 30 before
 
 type Paged<T> = { data: T[]; paging?: { next?: string } };
 type MetaAccount = { account_id: string; name?: string; currency?: string; timezone_name?: string; account_status?: number };

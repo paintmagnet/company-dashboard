@@ -84,7 +84,7 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 ## Meta sync (`convex/meta.ts`, `convex/ads.ts`)
 - One token (`integrations` row, key `meta`) for all ad accounts. Every 30
   minutes, and on Refresh, it lists the accounts the token sees (`adAccounts`,
-  owner toggles `shown`) and replaces the last 34 days of campaign-by-day rows
+  owner toggles `shown`) and replaces the last 62 days of campaign-by-day rows
   (`adDaily`) plus campaign statuses (`adCampaigns`) for each shown account.
 - Graph API version is pinned in `convex/meta.ts` (v27.0 as of 2026-12);
   unversioned calls fail with error #2635.
