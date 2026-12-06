@@ -82,10 +82,10 @@ const TEXT: Record<Kind, { title: string; blurb: string }> = {
 };
 
 const STATUS: Record<string, { label: string; cls: string }> = {
-  confirmed: { label: "Confirmed", cls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" },
+  confirmed: { label: "Confirmed", cls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-600" },
   new: { label: "Unconfirmed", cls: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300" },
   showed: { label: "Showed", cls: "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300" },
-  noshow: { label: "No-show", cls: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300" },
+  noshow: { label: "No-show", cls: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-600" },
   cancelled: { label: "Cancelled", cls: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400" },
   invalid: { label: "Invalid", cls: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400" },
 };
@@ -380,7 +380,7 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
       <div className="card flex flex-wrap items-center gap-x-4 gap-y-3 p-3">
         <div className="flex rounded-lg border border-zinc-300 p-0.5 text-sm dark:border-zinc-700">
           {(["month", "week", "list"] as const).map((v) => (
-            <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-1 ${view === v ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "text-zinc-600 dark:text-zinc-400"}`}>
+            <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-1 ${view === v ? "hue-fill font-semibold" : "text-zinc-600 dark:text-zinc-400"}`}>
               {v === "month" ? "Month" : v === "week" ? "Week" : "Next 30 days"}
             </button>
           ))}
@@ -444,7 +444,7 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
               return (
                 <div key={d.getTime()} className={`min-h-32 border-b border-r border-zinc-100 p-1.5 dark:border-zinc-800 ${inMonth ? "" : "bg-zinc-50/70 dark:bg-zinc-950/40"}`}>
                   <div className="mb-1 flex justify-end">
-                    <span className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs ${isToday ? "bg-accent font-semibold text-accent-ink" : inMonth ? "text-zinc-700 dark:text-zinc-300" : "text-zinc-400"}`}>
+                    <span className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs ${isToday ? "hue-fill font-semibold" : inMonth ? "text-zinc-700 dark:text-zinc-300" : "text-zinc-400"}`}>
                       {d.getDate() === 1 ? d.toLocaleDateString([], { month: "short", day: "numeric" }) : d.getDate()}
                     </span>
                   </div>
@@ -481,7 +481,7 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
             const items = byDay(d);
             const isToday = d.getTime() === today.getTime();
             return (
-              <div key={d.getTime()} className={`min-h-32 rounded-xl border p-2 ${isToday ? "border-accent bg-accent/5" : "border-zinc-200 dark:border-zinc-800"}`}>
+              <div key={d.getTime()} className={`min-h-32 rounded-xl border p-2 ${isToday ? "border-[var(--h-mid)] hue-soft" : "border-zinc-200 dark:border-zinc-800"}`}>
                 <div className="mb-2 flex items-baseline justify-between px-1">
                   <span className={`text-xs font-semibold uppercase tracking-wide ${isToday ? "text-zinc-900 dark:text-white" : "text-zinc-500"}`}>
                     {d.toLocaleDateString([], { weekday: "short" })} {d.getDate()}

@@ -20,20 +20,20 @@ const BANDS = ["0 to $10k/mo", "$10k - 25k/mo", "$25k - 50k/mo", "$50k - 100k/mo
 const bandRank = (b: string) => (BANDS.indexOf(b) < 0 ? 99 : BANDS.indexOf(b));
 
 const STEPS = [
-  { key: "leads", label: "Leads", note: "filled in the form", bar: "bg-[#257de0] dark:bg-[#338ced]" },
-  { key: "intro", label: "Intro calls booked", note: "booked in this period", bar: "bg-[#f47230] dark:bg-[#e76624]" },
-  { key: "discovery", label: "Discovery calls", note: "scheduled in this period", bar: "bg-[#6a4ce2] dark:bg-[#9887ef]" },
-  { key: "shows", label: "Showed up", note: "marked Show", bar: "bg-[#00b894] dark:bg-[#00a888]" },
-  { key: "closes", label: "Closed", note: "marked Closed", bar: "bg-[#008a17] dark:bg-[#0aac23]" },
+  { key: "leads", label: "Leads", note: "filled in the form", bar: "hue-s1" },
+  { key: "intro", label: "Intro calls booked", note: "booked in this period", bar: "hue-s2" },
+  { key: "discovery", label: "Discovery calls", note: "scheduled in this period", bar: "hue-s3" },
+  { key: "shows", label: "Showed up", note: "marked Show", bar: "hue-s4" },
+  { key: "closes", label: "Closed", note: "marked Closed", bar: "hue-s5" },
 ] as const;
 
 function Outcome({ c, past }: { c: Call; past: boolean }) {
   const [text, cls] = c.closed
     ? ["Closed", "bg-emerald-600 text-white"]
     : c.outcome === "show"
-      ? ["Showed", "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"]
+      ? ["Showed", "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-600"]
       : c.outcome === "noshow"
-        ? ["No-show", "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300"]
+        ? ["No-show", "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-600"]
         : past
           ? ["Not marked", "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300"]
           : ["Upcoming", "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"];
@@ -44,7 +44,7 @@ function Bars({ title, rows, hint }: { title: string; hint?: string; rows: Array
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <section className="card p-5">
-      <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">{title}</h3>
+      <h3 className="flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />{title}</h3>
       {hint && <p className="mt-0.5 text-xs text-zinc-500">{hint}</p>}
       {rows.length === 0 ? <p className="mt-3 text-sm text-zinc-500">Nothing in this period.</p> : (
         <ul className="mt-3 space-y-2.5">
@@ -161,18 +161,17 @@ export default function SalesPage({ isOwner }: { isOwner: boolean }) {
       <PeriodPicker value={periodKey} onChange={setPeriodKey} />
 
       {/* The pipeline: each step as wide as its count, with what it cost to get there */}
-      <section className="overflow-hidden rounded-2xl bg-zinc-900 text-white dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800">
-        <div className="h-1.5 bg-accent" />
+      <section className="card overflow-hidden">
         <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,15rem)_1fr]">
           <div>
-            <div className="text-sm text-white/60">Ad spend behind it</div>
+            <div className="text-sm text-slate-500">Ad spend behind it</div>
             <div className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">{currency ? money(spend, currency) : "–"}</div>
-            <p className="mt-2 text-xs leading-relaxed text-white/50">
+            <p className="mt-2 text-xs leading-relaxed text-slate-500">
               {currency ? "Every Meta campaign except the hiring ones, same days." : "No ad spend in this period, or the accounts use different currencies."}
             </p>
-            <div className="mt-5 grid grid-cols-2 gap-4 border-t border-white/10 pt-4">
-              <div><div className="text-xs text-white/50">Show rate</div><div className="text-2xl font-semibold tabular-nums">{share(counts.shows, held.length)}</div><div className="text-[11px] text-white/40">{counts.shows} of {held.length} with an outcome</div></div>
-              <div><div className="text-xs text-white/50">Close rate</div><div className="text-2xl font-semibold tabular-nums">{share(counts.closes, counts.shows)}</div><div className="text-[11px] text-white/40">{counts.closes} of {counts.shows} that showed</div></div>
+            <div className="mt-5 grid grid-cols-2 gap-4 border-t border-zinc-200 dark:border-zinc-800 pt-4">
+              <div><div className="text-xs text-slate-500">Show rate</div><div className="text-2xl font-semibold tabular-nums">{share(counts.shows, held.length)}</div><div className="text-[11px] text-slate-500">{counts.shows} of {held.length} with an outcome</div></div>
+              <div><div className="text-xs text-slate-500">Close rate</div><div className="text-2xl font-semibold tabular-nums">{share(counts.closes, counts.shows)}</div><div className="text-[11px] text-slate-500">{counts.closes} of {counts.shows} that showed</div></div>
             </div>
           </div>
           <ol className="space-y-2">
@@ -182,13 +181,13 @@ export default function SalesPage({ isOwner }: { isOwner: boolean }) {
               const c = cost(n);
               return (
                 <li key={s.key} className="grid grid-cols-[9.5rem_1fr] items-center gap-3 sm:grid-cols-[11rem_1fr_9rem]">
-                  <div><div className="text-sm font-medium">{s.label}</div><div className="text-[11px] text-white/40">{s.note}</div></div>
-                  <div className="flex h-9 items-center gap-3 rounded-lg bg-white/5 pr-3">
+                  <div><div className="text-sm font-medium">{s.label}</div><div className="text-[11px] text-slate-500">{s.note}</div></div>
+                  <div className="flex h-9 items-center gap-3 rounded-lg bg-zinc-100 dark:bg-zinc-800 pr-3">
                     <div className={`h-full rounded-lg ${s.bar}`} style={{ width: `${Math.max(1.5, (n / top) * 82)}%` }} />
                     <span className="text-lg font-semibold tabular-nums">{num(n)}</span>
                   </div>
-                  <div className="col-span-2 -mt-1 text-xs text-white/60 sm:col-span-1 sm:mt-0 sm:text-right">
-                    {c && <span className="font-medium text-white/90">{c} each</span>}
+                  <div className="col-span-2 -mt-1 text-xs text-slate-500 sm:col-span-1 sm:mt-0 sm:text-right">
+                    {c && <span className="font-medium text-slate-900 dark:text-white">{c} each</span>}
                     {before !== null && before > 0 && <span className="ml-2 sm:ml-0 sm:block">{share(n, before)} of the step before</span>}
                   </div>
                 </li>
@@ -217,16 +216,16 @@ export default function SalesPage({ isOwner }: { isOwner: boolean }) {
 
       {span > 1 && (
         <div className="grid gap-4 lg:grid-cols-3">
-          <Columns title="Leads per day" total={num(counts.leads)} value="Leads" fill="fill-[#257de0] dark:fill-[#338ced]" format={whole} days={perDay(data.leads)} />
-          <Columns title="Intro calls booked per day" total={num(counts.intro)} value="Booked" fill="fill-[#f47230] dark:fill-[#e76624]" format={whole} days={perDay(introByBooked)} />
-          <Columns title="Discovery calls per day" total={num(counts.discovery)} value="Scheduled" fill="fill-[#6a4ce2] dark:fill-[#9887ef]" format={whole} days={perDay(discovery)} />
+          <Columns title="Leads per day" total={num(counts.leads)} value="Leads" fill="fill-hue-1" format={whole} days={perDay(data.leads)} />
+          <Columns title="Intro calls booked per day" total={num(counts.intro)} value="Booked" fill="fill-hue-2" format={whole} days={perDay(introByBooked)} />
+          <Columns title="Discovery calls per day" total={num(counts.discovery)} value="Scheduled" fill="fill-hue-3" format={whole} days={perDay(discovery)} />
         </div>
       )}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Bars title="Leads by monthly revenue" hint="What the lead said on the form; right-hand number is how many reached a discovery call." rows={bands.map((b) => ({ label: b, value: leadBands.get(b)!, extra: `${discBands.get(b) ?? 0} discovery`, bar: "bg-[#257de0] dark:bg-[#338ced]" }))} />
-        <Bars title="Leads by campaign" rows={campaigns.map(([label, value]) => ({ label, value, extra: share(value, counts.leads), bar: "bg-[#f47230] dark:bg-[#e76624]" }))} />
-        <Bars title="Leads by ad" hint="Top six." rows={ads.map(([label, value]) => ({ label, value, extra: share(value, counts.leads), bar: "bg-[#00b894] dark:bg-[#00a888]" }))} />
+        <Bars title="Leads by monthly revenue" hint="What the lead said on the form; right-hand number is how many reached a discovery call." rows={bands.map((b) => ({ label: b, value: leadBands.get(b)!, extra: `${discBands.get(b) ?? 0} discovery`, bar: "hue-fill" }))} />
+        <Bars title="Leads by campaign" rows={campaigns.map(([label, value]) => ({ label, value, extra: share(value, counts.leads), bar: "hue-fill" }))} />
+        <Bars title="Leads by ad" hint="Top six." rows={ads.map(([label, value]) => ({ label, value, extra: share(value, counts.leads), bar: "hue-fill" }))} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
@@ -236,7 +235,7 @@ export default function SalesPage({ isOwner }: { isOwner: boolean }) {
             <ul className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
               {upcoming.map((c) => (
                 <li key={c.key} className="flex items-center gap-3 py-2.5">
-                  <div className="w-24 shrink-0 rounded-lg bg-[#6a4ce2]/10 px-2 py-1 text-center text-xs dark:bg-[#9887ef]/15">
+                  <div className="w-24 shrink-0 rounded-lg hue-soft px-2 py-1 text-center text-xs">
                     <div className="font-semibold">{dayLabel(c.day)}</div><div className="text-zinc-500">{clock(c.time)}</div>
                   </div>
                   <div className="min-w-0 text-sm"><div className="truncate font-medium">{c.name}</div><div className="truncate text-xs text-zinc-500">{[c.business, c.revenue, c.setter && `set by ${c.setter}`].filter(Boolean).join(" · ")}</div></div>

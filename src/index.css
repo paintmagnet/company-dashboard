@@ -6,19 +6,79 @@
   --color-accent: #ffd308;
   --color-accent-ink: #1a1a1a;
   --radius-card: 0.625rem;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 html, body, #root { height: 100%; }
 body {
-  @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  @apply bg-white text-slate-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
   font-variant-numeric: tabular-nums;
 }
 
+/*
+  One colour per page. Shell sets data-hue on the app root from the route;
+  everything coloured on a page (outlines, bars, active states, the corner
+  haze) reads these variables. Text and numbers stay neutral.
+*/
+:root, [data-hue="violet"] { --h-dark: #6d28d9; --h-mid: #4f46e5; --h-p1: #c4b5fd; --h-p2: #bae6fd; }
+[data-hue="blue"]   { --h-dark: #1d4ed8; --h-mid: #0284c7; --h-p1: #93c5fd; --h-p2: #a5f3fc; }
+[data-hue="orange"] { --h-dark: #c2410c; --h-mid: #d97706; --h-p1: #fdba74; --h-p2: #fcd34d; }
+[data-hue="green"]  { --h-dark: #047857; --h-mid: #0d9488; --h-p1: #6ee7b7; --h-p2: #99f6e4; }
+[data-hue="teal"]   { --h-dark: #0f766e; --h-mid: #0891b2; --h-p1: #5eead4; --h-p2: #a5f3fc; }
+[data-hue="pink"]   { --h-dark: #be185d; --h-mid: #c026d3; --h-p1: #f9a8d4; --h-p2: #f0abfc; }
+[data-hue="slate"]  { --h-dark: #334155; --h-mid: #475569; --h-p1: #cbd5e1; --h-p2: #e2e8f0; }
+:root {
+  --surface: #ffffff;
+  --h-ink: var(--h-dark);
+  --h-glow: color-mix(in srgb, var(--h-dark) 38%, transparent);
+  --h-haze: color-mix(in srgb, var(--h-p1) 32%, transparent);
+  --h-soft: color-mix(in srgb, var(--h-p1) 20%, var(--surface));
+  --h-ring: linear-gradient(135deg, var(--h-p1), var(--h-p2));
+  --h-fill: linear-gradient(90deg, var(--h-dark), var(--h-mid));
+}
+.dark {
+  --surface: #18181b;
+  --h-ink: var(--h-p1);
+  --h-glow: color-mix(in srgb, var(--h-dark) 55%, transparent);
+  --h-haze: color-mix(in srgb, var(--h-dark) 22%, transparent);
+  --h-ring: linear-gradient(135deg, color-mix(in srgb, var(--h-dark) 70%, transparent), color-mix(in srgb, var(--h-mid) 45%, transparent));
+}
+[data-hue] { --h-glow: color-mix(in srgb, var(--h-dark) 38%, transparent); --h-haze: color-mix(in srgb, var(--h-p1) 32%, transparent); --h-soft: color-mix(in srgb, var(--h-p1) 20%, var(--surface)); --h-ring: linear-gradient(135deg, var(--h-p1), var(--h-p2)); --h-fill: linear-gradient(90deg, var(--h-dark), var(--h-mid)); --h-ink: var(--h-dark); }
+.dark [data-hue], .dark[data-hue] { --h-ink: var(--h-p1); --h-glow: color-mix(in srgb, var(--h-dark) 55%, transparent); --h-haze: color-mix(in srgb, var(--h-dark) 22%, transparent); --h-soft: color-mix(in srgb, var(--h-dark) 22%, var(--surface)); --h-ring: linear-gradient(135deg, color-mix(in srgb, var(--h-dark) 70%, transparent), color-mix(in srgb, var(--h-mid) 45%, transparent)); }
+
+.app-ground {
+  background:
+    radial-gradient(760px 440px at 100% 0%, var(--h-haze) 0%, transparent 65%),
+    radial-gradient(700px 460px at 0% 100%, var(--h-haze) 0%, transparent 65%);
+  background-attachment: fixed;
+}
+/* A gradient outline: white inside, the page's colour on the edge. */
+.outline-hue {
+  border: 1.5px solid transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--h-ring) border-box;
+}
+.hue-fill { background: var(--h-fill); color: #ffffff; }
+.hue-fill-v { background: linear-gradient(180deg, var(--h-mid), var(--h-dark)); }
+.hue-text { color: var(--h-ink); }
+.hue-soft { background: var(--h-soft); }
+.hue-glow { box-shadow: 0 8px 20px -6px var(--h-glow); }
+.hue-s1 { background: color-mix(in srgb, var(--h-dark) 82%, #000000); }
+.hue-s2 { background: var(--h-dark); }
+.hue-s3 { background: color-mix(in srgb, var(--h-dark) 78%, #ffffff); }
+.hue-s4 { background: color-mix(in srgb, var(--h-dark) 58%, #ffffff); }
+.hue-s5 { background: color-mix(in srgb, var(--h-dark) 42%, #ffffff); }
+.fill-hue-1 { fill: var(--h-dark); }
+.fill-hue-2 { fill: var(--h-mid); }
+.fill-hue-3 { fill: color-mix(in srgb, var(--h-dark) 60%, #ffffff); }
+.chip-on { border-color: transparent !important; background: var(--h-fill); color: #ffffff; box-shadow: 0 6px 18px -6px var(--h-glow); }
+.accent-bar { width: 6px; align-self: stretch; min-height: 2rem; border-radius: 6px; background: linear-gradient(180deg, var(--h-mid), var(--h-dark)); box-shadow: 0 0 14px var(--h-glow); flex: none; }
+
 @layer components {
-  .card { @apply rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900; }
-  .input { @apply w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-accent/60 dark:border-zinc-700 dark:bg-zinc-900; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800; }
-  .btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white; }
+  .card { border-radius: 22px; border: 1.5px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--h-ring) border-box; box-shadow: 0 22px 48px -30px var(--h-glow); }
+  .input { @apply w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm outline-none dark:border-zinc-700 dark:bg-zinc-900; }
+  .input:focus { border-color: var(--h-mid); box-shadow: 0 0 0 3px var(--h-haze); }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800; }
+  .btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-50; background: var(--h-fill); box-shadow: 0 8px 20px -8px var(--h-glow); }
+  .btn-primary:hover { filter: brightness(1.08); }
   .label { @apply mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400; }
 }

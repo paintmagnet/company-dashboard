@@ -38,7 +38,7 @@ export function Columns({ title, total, days, value, format, fill }: {
   return (
     <section className="card p-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">{title}</h3>
+        <h3 className="flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />{title}</h3>
         <span className="text-lg font-semibold tabular-nums">{total}</span>
       </div>
       <div ref={box} className="relative mt-3" onPointerLeave={() => setHover(null)}>

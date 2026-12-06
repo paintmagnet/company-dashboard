@@ -29,6 +29,9 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   `GET /conversations/messages/export?channel=Call` (needs the conversation
   scopes on the agency token) into `callDays`; bookings come from the discovery
   tab. The "B2B Setter Performance Tracker" sheet is empty, so it is not used.
+- Step 8 (Overview, page key `overview`, `convex/overview.ts`): built. One
+  query summarises ads, the sales sheets, the call log, upcoming agency calls
+  and hiring; sections that are not connected say so.
 - Not started: whatever else is on the Detail Magnet dashboard (client
   overview, ...): get that list or a link from the owner.
 
@@ -66,7 +69,7 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - HTTP: `/health`, `POST /projectblue/webhook`, `POST /ghl/webhook` (a "poke": it only triggers a sync of
   the sub-account named in the body or `?location=`). `/jotform/webhook` comes
   with Hiring. Exact routes win over the static catch-all in `convex/http.ts`.
-- App: `/agency-calendar`, `/calendar`, `/sales`, `/setters`, `/ads`, `/hiring`, and owner-only
+- App: `/overview`, `/agency-calendar`, `/calendar`, `/sales`, `/setters`, `/ads`, `/hiring`, and owner-only
   `/connections` and `/access`.
 
 ## GHL sync (`convex/ghl.ts`)
@@ -117,6 +120,19 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - Graph API version is pinned in `convex/meta.ts` (v27.0 as of 2026-12);
   unversioned calls fail with error #2635.
 - Leads = Meta's combined `lead` action. Days follow each account's time zone.
+
+## Design (chosen by the owner on 2026-12-06)
+- White ground, Inter, cards with a gradient outline, floating outlined sidebar.
+- One colour per page, set by `hue` in `src/lib/pages.ts` and applied through
+  `data-hue` on the app root (variables and helper classes in `src/index.css`:
+  `.card`, `.hue-fill`, `.hue-soft`, `.hue-s1..5`, `.fill-hue-1..3`, `.chip-on`,
+  `.accent-bar`). Overview violet, calendars teal, B2B sales blue, B2B setting
+  orange, Ad accounts pink, Hiring green, owner pages slate.
+- Inside a page everything decorative uses that one colour; text and numbers
+  stay neutral. The owner explicitly does not want a different colour per
+  element. Exceptions that carry meaning: good/bad (green/red/amber), calendar
+  categories, pipeline stage dots, and one colour per role on Hiring.
+- Show the owner design options on the canvas before building a new look.
 
 ## Rules
 - Every query/mutation checks identity and page permission

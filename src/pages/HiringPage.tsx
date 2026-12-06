@@ -22,13 +22,13 @@ type Applicant = {
 
 const STAGES = [
   { key: "new", label: "New", dot: "bg-zinc-400", pill: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" },
-  { key: "qualified", label: "Qualified", dot: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" },
+  { key: "qualified", label: "Qualified", dot: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-600" },
   { key: "contacted", label: "Contacted", dot: "bg-amber-500", pill: "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
   { key: "interview_sent", label: "Interview sent", dot: "bg-sky-500", pill: "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300" },
   { key: "interview_booked", label: "Interview booked", dot: "bg-violet-500", pill: "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300" },
   { key: "hired", label: "Hired", dot: "bg-green-600", pill: "bg-green-600 text-white" },
   { key: "fired", label: "Fired", dot: "bg-orange-600", pill: "bg-orange-50 text-orange-800 dark:bg-orange-950 dark:text-orange-300" },
-  { key: "rejected", label: "Rejected", dot: "bg-red-500", pill: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300" },
+  { key: "rejected", label: "Rejected", dot: "bg-red-500", pill: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-600" },
   { key: "backup", label: "Backup", dot: "bg-slate-500", pill: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200" },
 ] as const;
 const stageOf = (key: string) => STAGES.find((s) => s.key === key) ?? STAGES[0];
@@ -39,7 +39,7 @@ type RoleLook = { icon: LucideIcon; blurb: string; head: string; soft: string; i
 const ROLE_LOOKS: Record<string, RoleLook> = {
   "Virtual Assistant": { icon: UserCog, blurb: "Operations support", head: "from-violet-500 to-purple-700", soft: "bg-violet-50 dark:bg-violet-950/40", ink: "text-violet-700 dark:text-violet-300", edge: "border-l-violet-500" },
   "B2B Setter": { icon: Briefcase, blurb: "Books contractors onto sales calls", head: "from-sky-500 to-blue-700", soft: "bg-sky-50 dark:bg-sky-950/40", ink: "text-sky-700 dark:text-sky-300", edge: "border-l-sky-500" },
-  "Client Sales Rep": { icon: Headset, blurb: "Books estimates with homeowners", head: "from-teal-500 to-emerald-700", soft: "bg-emerald-50 dark:bg-emerald-950/40", ink: "text-emerald-700 dark:text-emerald-300", edge: "border-l-emerald-500" },
+  "Client Sales Rep": { icon: Headset, blurb: "Books estimates with homeowners", head: "from-teal-500 to-emerald-700", soft: "bg-emerald-50 dark:bg-emerald-950/40", ink: "text-emerald-700 dark:text-emerald-600", edge: "border-l-emerald-500" },
   "Media Buyer": { icon: TrendingUp, blurb: "Runs the Meta ads", head: "from-orange-500 to-red-600", soft: "bg-orange-50 dark:bg-orange-950/40", ink: "text-orange-700 dark:text-orange-300", edge: "border-l-orange-500" },
   "Video Editor": { icon: Clapperboard, blurb: "Edits the ad videos", head: "from-amber-500 to-orange-700", soft: "bg-amber-50 dark:bg-amber-950/40", ink: "text-amber-800 dark:text-amber-300", edge: "border-l-amber-500" },
 };
@@ -61,7 +61,7 @@ const day = (ms: number | null) => (ms === null ? "–" : new Date(ms).toLocaleD
 
 /** 0 = none, 2 = some, 3 = strong; anything unrecognised counts as a little. */
 function level(text: string): { n: number; tone: string; bar: string; box: string } {
-  const strong = { n: 3, tone: "text-emerald-700 dark:text-emerald-300", bar: "bg-emerald-500", box: "bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900" };
+  const strong = { n: 3, tone: "text-emerald-700 dark:text-emerald-600", bar: "bg-emerald-500", box: "bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900" };
   const some = { n: 2, tone: "text-amber-700 dark:text-amber-300", bar: "bg-amber-500", box: "bg-amber-50 border-amber-200 dark:bg-amber-950/40 dark:border-amber-900" };
   const none = { n: 0, tone: "text-zinc-500", bar: "bg-zinc-400", box: "bg-zinc-50 border-zinc-200 dark:bg-zinc-800/60 dark:border-zinc-700" };
   if (/^\s*(no|none|never)\b|no experience|not experienced/i.test(text)) return none;
@@ -85,7 +85,7 @@ function Score({ n }: { n: number }) {
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} aria-pressed={active} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${active ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"}`}>
+    <button onClick={onClick} aria-pressed={active} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${active ? "chip-on" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"}`}>
       {children}
     </button>
   );
@@ -235,7 +235,7 @@ function Drawer({ a, look, onClose }: { a: Applicant; look: RoleLook; onClose: (
         {(a.earnsNow || a.wantsToEarn) && (
           <Section icon={DollarSign} tint="text-emerald-600" title="Pay">
             <div className="grid grid-cols-[1fr_auto_1fr] items-center rounded-xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-sky-50 p-4 text-center dark:border-emerald-900 dark:from-emerald-950/40 dark:to-sky-950/40">
-              <div><div className="text-xs text-zinc-500">Earns now</div><div className="text-2xl font-semibold text-emerald-700 dark:text-emerald-300">{money(a.earnsNow) ?? "–"}</div></div>
+              <div><div className="text-xs text-zinc-500">Earns now</div><div className="text-2xl font-semibold text-emerald-700 dark:text-emerald-600">{money(a.earnsNow) ?? "–"}</div></div>
               <ChevronRight size={18} className="text-zinc-400" />
               <div><div className="text-xs text-zinc-500">Wants in 6 months</div><div className="text-2xl font-semibold text-blue-700 dark:text-blue-300">{money(a.wantsToEarn) ?? "–"}</div></div>
             </div>
@@ -325,7 +325,7 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
 
   const tiles = [
     { label: "Total applicants", value: all.length, icon: Users, cls: "bg-white border-zinc-200 dark:bg-zinc-900 dark:border-zinc-800", ink: "" },
-    { label: "Qualified", value: count(all, "qualified"), icon: CircleCheck, cls: "bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900", ink: "text-emerald-700 dark:text-emerald-300" },
+    { label: "Qualified", value: count(all, "qualified"), icon: CircleCheck, cls: "bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900", ink: "text-emerald-700 dark:text-emerald-600" },
     { label: "Interviews", value: count(all, "interview_sent") + count(all, "interview_booked"), icon: CalendarDays, cls: "bg-violet-50 border-violet-200 dark:bg-violet-950/40 dark:border-violet-900", ink: "text-violet-700 dark:text-violet-300" },
     { label: "Hired", value: count(all, "hired"), icon: CircleCheck, cls: "bg-green-50 border-green-200 dark:bg-green-950/40 dark:border-green-900", ink: "text-green-700 dark:text-green-300" },
   ];
@@ -400,7 +400,7 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
                     <button key={r} onClick={() => { setView(r); setStage("new"); }} className="card overflow-hidden text-left transition hover:-translate-y-0.5 hover:shadow-lg">
                       <div className={`flex items-center gap-4 bg-gradient-to-r p-5 text-white ${L.head}`}>
                         <L.icon size={24} className="shrink-0 opacity-90" />
-                        <div className="min-w-0 flex-1"><div className="truncate text-xl font-bold">{r}</div><div className="truncate text-sm text-white/80">{L.blurb}</div></div>
+                        <div className="min-w-0 flex-1"><div className="truncate text-xl font-bold">{r}</div><div className="truncate text-sm text-slate-800 dark:text-zinc-200">{L.blurb}</div></div>
                         <div className="text-4xl font-bold tabular-nums">{mine.length}</div>
                       </div>
                       <ul className="space-y-3 p-5">

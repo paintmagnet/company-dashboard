@@ -67,13 +67,13 @@ const ACCOUNT_STATUS: Record<number, string> = { 2: "Disabled by Meta", 3: "Unpa
 // ---------------------------------------------------------------- small pieces
 
 function Delta({ now, before, goodWhen }: { now: number | null; before: number | null; goodWhen: "up" | "down" | "neutral" }) {
-  if (now === null || before === null || before === 0) return <span className="text-xs text-white/40">no earlier period to compare</span>;
+  if (now === null || before === null || before === 0) return <span className="text-xs text-slate-500">no earlier period to compare</span>;
   const change = (now - before) / before;
   const flat = Math.abs(change) < 0.005;
   const good = goodWhen === "neutral" || flat ? null : (change > 0) === (goodWhen === "up");
   const Icon = flat ? Minus : change > 0 ? ArrowUpRight : ArrowDownRight;
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-medium ${good === null ? "text-white/60" : good ? "text-emerald-300" : "text-red-300"}`}>
+    <span className={`inline-flex items-center gap-1 text-xs font-medium ${good === null ? "text-slate-500" : good ? "text-emerald-600" : "text-red-600"}`}>
       <Icon size={14} /> {flat ? "no change" : `${Math.abs(change * 100).toFixed(0)}% ${change > 0 ? "more" : "less"}`} than the period before
     </span>
   );
@@ -85,7 +85,7 @@ const td = "px-3 py-2.5 text-right tabular-nums first:text-left";
 function StatusPill({ status }: { status: string }) {
   const active = status === "ACTIVE";
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${active ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${active ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-600" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-emerald-500" : "bg-zinc-400"}`} />
       {active ? "Active" : status.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}
     </span>
@@ -190,9 +190,9 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
   if (blended !== null && prevCpl !== null && blended < prevCpl * 0.95) wins.push(`Leads got cheaper: ${money(blended, currency)} each, down from ${money(prevCpl, currency)}.`);
 
   const funnel = [
-    { label: "Saw an ad", value: total.impressions, tint: "bg-[#257de0]/15 dark:bg-[#338ced]/25", bar: "bg-[#257de0] dark:bg-[#338ced]" },
-    { label: "Clicked through", value: total.clicks, tint: "bg-[#f47230]/15 dark:bg-[#e76624]/25", bar: "bg-[#f47230] dark:bg-[#e76624]" },
-    { label: "Became a lead", value: total.leads, tint: "bg-[#00b894]/15 dark:bg-[#00a888]/25", bar: "bg-[#00b894] dark:bg-[#00a888]" },
+    { label: "Saw an ad", value: total.impressions, tint: "hue-soft", bar: "hue-s2" },
+    { label: "Clicked through", value: total.clicks, tint: "hue-soft", bar: "hue-s3" },
+    { label: "Became a lead", value: total.leads, tint: "hue-soft", bar: "hue-s4" },
   ];
 
   return (
@@ -219,18 +219,18 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
 
       {/* Filters: period, then which account */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div className="flex flex-wrap gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800/70">
+        <div className="outline-hue flex w-fit flex-wrap gap-1 rounded-2xl p-1">
           {RANGES.map((r) => (
-            <button key={r.key} onClick={() => setRangeKey(r.key)} className={`rounded-lg px-3 py-1.5 text-sm ${rangeKey === r.key ? "bg-white font-medium shadow-sm dark:bg-zinc-950" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"}`}>
+            <button key={r.key} onClick={() => setRangeKey(r.key)} className={`rounded-lg px-3 py-1.5 text-sm ${rangeKey === r.key ? "hue-fill hue-glow font-semibold" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"}`}>
               {r.label}
             </button>
           ))}
         </div>
         {spending.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <button onClick={() => setOnly(null)} className={`rounded-full border px-3 py-1 text-sm ${only === null ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400"}`}>All accounts</button>
+            <button onClick={() => setOnly(null)} className={`rounded-full border px-3 py-1 text-sm ${only === null ? "chip-on" : "border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400"}`}>All accounts</button>
             {spending.map((a) => (
-              <button key={a.accountId} onClick={() => setOnly(only === a.accountId ? null : a.accountId)} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm ${only === a.accountId ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-300 text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"}`}>
+              <button key={a.accountId} onClick={() => setOnly(only === a.accountId ? null : a.accountId)} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm ${only === a.accountId ? "chip-on" : "border-zinc-300 text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"}`}>
                 <span className={`h-2.5 w-2.5 rounded-full ${hueOf(a.accountId).dot}`} />{a.name}
               </button>
             ))}
@@ -239,39 +239,38 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
       </div>
 
       {/* The answer first: what it cost, what it brought, what each lead cost */}
-      <section className="overflow-hidden rounded-2xl bg-zinc-900 text-white dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800">
-        <div className="h-1.5 bg-accent" />
-        <div className="grid gap-px bg-white/10 md:grid-cols-3">
+      <section className="card overflow-hidden">
+        <div className="grid gap-px bg-zinc-200/80 dark:bg-zinc-800 md:grid-cols-3">
           {[
             { label: "Spent", value: money(total.spend, currency), now: total.spend, was: prevTotal?.spend ?? null, good: "neutral" as const },
             { label: "Leads", value: num(total.leads), now: total.leads, was: prevTotal?.leads ?? null, good: "up" as const },
             { label: "Cost per lead", value: blended === null ? "–" : money(blended, currency), now: blended, was: prevCpl, good: "down" as const },
           ].map((k) => (
-            <div key={k.label} className="bg-zinc-900 p-6 dark:bg-zinc-950">
-              <div className="text-sm text-white/60">{k.label}</div>
+            <div key={k.label} className="bg-white p-6 dark:bg-zinc-900">
+              <div className="text-sm text-slate-500">{k.label}</div>
               <div className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">{k.value}</div>
               <div className="mt-2"><Delta now={k.now} before={k.was} goodWhen={k.good} /></div>
             </div>
           ))}
         </div>
-        <div className="grid gap-px border-t border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-px border-t border-zinc-200/80 bg-zinc-200/80 dark:border-zinc-800 dark:bg-zinc-800 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { label: "Link clicks", value: num(total.clicks) },
             { label: "Click-through rate", value: total.impressions > 0 ? pct(total.clicks / total.impressions) : "–" },
             { label: "Cost per 1,000 views", value: total.impressions > 0 ? money((total.spend / total.impressions) * 1000, currency) : "–" },
           ].map((k) => (
-            <div key={k.label} className="bg-zinc-900 px-6 py-4 dark:bg-zinc-950">
-              <div className="text-xs text-white/50">{k.label}</div>
+            <div key={k.label} className="bg-white px-6 py-4 dark:bg-zinc-900">
+              <div className="text-xs text-slate-500">{k.label}</div>
               <div className="text-lg font-semibold tabular-nums">{k.value}</div>
             </div>
           ))}
-          <div className="bg-zinc-900 px-6 py-4 dark:bg-zinc-950">
-            <div className="flex items-baseline justify-between text-xs text-white/50">
+          <div className="bg-white px-6 py-4 dark:bg-zinc-900">
+            <div className="flex items-baseline justify-between text-xs text-slate-500">
               <span>Spent today of the daily budget</span>
-              <span className="tabular-nums text-white/80">{money(spentToday, currency)} / {liveBudget > 0 ? money(liveBudget, currency, true) : "no budget set"}</span>
+              <span className="tabular-nums text-slate-800 dark:text-zinc-200">{money(spentToday, currency)} / {liveBudget > 0 ? money(liveBudget, currency, true) : "no budget set"}</span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-accent" style={{ width: `${liveBudget > 0 ? Math.min(100, (spentToday / liveBudget) * 100) : 0}%` }} />
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+              <div className="hue-fill h-full rounded-full" style={{ width: `${liveBudget > 0 ? Math.min(100, (spentToday / liveBudget) * 100) : 0}%` }} />
             </div>
           </div>
         </div>
@@ -298,9 +297,9 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
       {/* Day by day */}
       {span > 1 && (
         <div className="grid gap-4 lg:grid-cols-3">
-          <Columns title="Spend per day" total={money(total.spend, currency)} value="Spent" fill="fill-[#257de0] dark:fill-[#338ced]" format={(n) => money(n, currency, n >= 100)} days={days.map((d) => ({ date: d.date, v: d.spend }))} />
-          <Columns title="Leads per day" total={num(total.leads)} value="Leads" fill="fill-[#00b894] dark:fill-[#00a888]" format={(n) => (Number.isInteger(n) ? num(n) : n.toFixed(1))} days={days.map((d) => ({ date: d.date, v: d.leads }))} />
-          <Columns title="Cost per lead, each day" total={blended === null ? "–" : money(blended, currency)} value="Per lead" fill="fill-[#6a4ce2] dark:fill-[#9887ef]" format={(n) => money(n, currency, n >= 100)} days={days.map((d) => ({ date: d.date, v: d.leads > 0 ? d.spend / d.leads : null }))} />
+          <Columns title="Spend per day" total={money(total.spend, currency)} value="Spent" fill="fill-hue-1" format={(n) => money(n, currency, n >= 100)} days={days.map((d) => ({ date: d.date, v: d.spend }))} />
+          <Columns title="Leads per day" total={num(total.leads)} value="Leads" fill="fill-hue-2" format={(n) => (Number.isInteger(n) ? num(n) : n.toFixed(1))} days={days.map((d) => ({ date: d.date, v: d.leads }))} />
+          <Columns title="Cost per lead, each day" total={blended === null ? "–" : money(blended, currency)} value="Per lead" fill="fill-hue-3" format={(n) => money(n, currency, n >= 100)} days={days.map((d) => ({ date: d.date, v: d.leads > 0 ? d.spend / d.leads : null }))} />
         </div>
       )}
 
@@ -382,7 +381,7 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
                       <td className={td}>{num(c.leads)}</td>
                       <td className={td}>
                         {cc === null ? "–" : (
-                          <span className={verdict === "good" ? "rounded bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : verdict === "bad" ? "rounded bg-red-50 px-1.5 py-0.5 font-medium text-red-700 dark:bg-red-950 dark:text-red-300" : ""}>
+                          <span className={verdict === "good" ? "rounded bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-600" : verdict === "bad" ? "rounded bg-red-50 px-1.5 py-0.5 font-medium text-red-700 dark:bg-red-950 dark:text-red-600" : ""}>
                             {money(cc, currency)}
                           </span>
                         )}

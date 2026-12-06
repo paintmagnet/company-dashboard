@@ -2,9 +2,9 @@ import { PERIODS, type PeriodKey } from "../lib/period";
 
 export function PeriodPicker({ value, onChange }: { value: PeriodKey; onChange: (k: PeriodKey) => void }) {
   return (
-    <div className="flex flex-wrap gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800/70">
+    <div className="outline-hue flex w-fit flex-wrap gap-1 rounded-2xl p-1">
       {PERIODS.map((r) => (
-        <button key={r.key} onClick={() => onChange(r.key)} aria-pressed={value === r.key} className={`rounded-lg px-3 py-1.5 text-sm ${value === r.key ? "bg-white font-medium shadow-sm dark:bg-zinc-950" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"}`}>
+        <button key={r.key} onClick={() => onChange(r.key)} aria-pressed={value === r.key} className={`rounded-xl px-3.5 py-1.5 text-sm ${value === r.key ? "hue-fill hue-glow font-semibold" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"}`}>
           {r.label}
         </button>
       ))}

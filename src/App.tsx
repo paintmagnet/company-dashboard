@@ -11,6 +11,7 @@ import CalendarPage from "./pages/CalendarPage";
 import Connections from "./pages/Connections";
 import HiringPage from "./pages/HiringPage";
 import Login from "./pages/Login";
+import OverviewPage from "./pages/OverviewPage";
 import SalesPage from "./pages/SalesPage";
 import SettersPage from "./pages/SettersPage";
 
@@ -54,7 +55,9 @@ export default function App() {
             key={p.key}
             path={p.path + "/*"}
             element={
-              p.key === "hiring" ? (
+              p.key === "overview" ? (
+                <OverviewPage isOwner={me.role === "owner"} firstName={me.name.split(" ")[0]} />
+              ) : p.key === "hiring" ? (
                 <HiringPage isOwner={me.role === "owner"} />
               ) : p.key === "sales" ? (
                 <SalesPage isOwner={me.role === "owner"} />
