@@ -146,7 +146,10 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - Leads = Meta's combined `lead` action. Days follow each account's time zone.
 
 ## Design (chosen by the owner on 2026-12-06)
-- White ground, Inter, cards with a gradient outline, floating outlined sidebar.
+- White ground, Outfit (bundled via @fontsource-variable/outfit), cards with a
+  gradient outline, floating outlined sidebar. Filter and tab buttons are
+  `.pill`: soft grey when off, white + outlined + lifted when picked, count in
+  a small badge (taken from the owner's Detail Magnet HR dashboard).
 - One colour per page, set by `hue` in `src/lib/pages.ts` and applied through
   `data-hue` on the app root (variables and helper classes in `src/index.css`:
   `.card`, `.hue-fill`, `.hue-soft`, `.hue-s1..5`, `.fill-hue-1..3`, `.chip-on`,

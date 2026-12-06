@@ -32,6 +32,7 @@ const STAGES = [
   { key: "rejected", label: "Rejected", dot: "bg-red-500", pill: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-600" },
   { key: "backup", label: "Backup", dot: "bg-slate-500", pill: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200" },
 ] as const;
+const STAGE_ICONS: Record<string, LucideIcon> = { new: Sparkles, qualified: CircleCheck, contacted: Mail, interview_sent: Send, interview_booked: CalendarDays, hired: CircleCheck, fired: X, rejected: X, backup: StickyNote };
 const stageOf = (key: string) => STAGES.find((s) => s.key === key) ?? STAGES[0];
 // The stages a role card lists; the rest are one click away on the role's own page.
 const CARD_STAGES = ["new", "qualified", "interview_sent", "interview_booked", "hired", "rejected"];
@@ -229,7 +230,7 @@ function Score({ n }: { n: number }) {
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} aria-pressed={active} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${active ? "chip-on" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"}`}>
+    <button onClick={onClick} aria-pressed={active} className="pill">
       {children}
     </button>
   );
@@ -607,10 +608,10 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
       {/* Where you are: overview, the two shortcuts, then one tab per role */}
       <nav className="flex flex-wrap gap-2">
         {[{ key: "overview", label: "Overview", icon: LayoutGrid, n: all.length }, { key: "recent", label: "Recent", icon: Clock, n: all.filter((a) => (a.submittedAt ?? 0) >= weekAgo).length }, { key: "screen", label: "Qualification screen", icon: ListChecks, n: all.filter((a) => a.stage === "new").length }, { key: "best", label: "Best applicants (AI)", icon: Brain, n: all.filter((a) => (a.aiScore ?? 0) >= 8).length }].map((t) => (
-          <Chip key={t.key} active={view === t.key} onClick={() => { setView(t.key); setQ(""); }}><t.icon size={15} />{t.label}<span className="text-xs tabular-nums opacity-70">{t.n}</span></Chip>
+          <Chip key={t.key} active={view === t.key} onClick={() => { setView(t.key); setQ(""); }}><t.icon size={15} />{t.label}<span className="count">{t.n}</span></Chip>
         ))}
         <span className="mx-1 w-px self-stretch bg-zinc-200 dark:bg-zinc-800" />
-        {roles.map((r) => { const I = lookOf(r).icon; return <Chip key={r} active={view === r} onClick={() => { setView(r); setStage("new"); setQ(""); setShowCriteria(false); }}><I size={15} />{r}<span className="text-xs tabular-nums opacity-70">{all.filter((a) => a.role === r).length}</span></Chip>; })}
+        {roles.map((r) => { const I = lookOf(r).icon; return <Chip key={r} active={view === r} onClick={() => { setView(r); setStage("new"); setQ(""); setShowCriteria(false); }}><I size={15} />{r}<span className="count">{all.filter((a) => a.role === r).length}</span></Chip>; })}
       </nav>
 
       {view === "overview" && (
@@ -696,8 +697,8 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
           )}
 
           <div className="flex flex-wrap gap-2">
-            <Chip active={stage === "all"} onClick={() => setStage("all")}><Users size={14} />All<span className="text-xs tabular-nums opacity-70">{inRole.length}</span></Chip>
-            {STAGES.map((s) => <Chip key={s.key} active={stage === s.key} onClick={() => setStage(s.key)}><span className={`h-2 w-2 rounded-full ${s.dot}`} />{s.label}<span className="text-xs tabular-nums opacity-70">{count(inRole, s.key)}</span></Chip>)}
+            <Chip active={stage === "all"} onClick={() => setStage("all")}><Users size={14} />All<span className="count">{inRole.length}</span></Chip>
+            {STAGES.map((s) => <Chip key={s.key} active={stage === s.key} onClick={() => setStage(s.key)}>{(() => { const I = STAGE_ICONS[s.key] ?? Users; return <I size={15} className="opacity-70" />; })()}{s.label}<span className="count">{count(inRole, s.key)}</span></Chip>)}
           </div>
           {search("Search by name, email or location…")}
           {filters}

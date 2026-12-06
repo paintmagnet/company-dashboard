@@ -210,9 +210,9 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
 
       {/* Filters: period, then which account */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div className="outline-hue flex w-fit flex-wrap gap-1 rounded-2xl p-1">
+        <div className="flex w-fit flex-wrap gap-1 rounded-2xl bg-[#f2f3f5] p-1 dark:bg-zinc-800">
           {RANGES.map((r) => (
-            <button key={r.key} onClick={() => setRangeKey(r.key)} className={`rounded-lg px-3 py-1.5 text-sm ${rangeKey === r.key ? "hue-fill hue-glow font-semibold" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"}`}>
+            <button key={r.key} onClick={() => setRangeKey(r.key)} className={`rounded-lg px-3 py-1.5 text-sm ${rangeKey === r.key ? "border border-zinc-200 bg-white font-semibold text-zinc-900 shadow-[0_1px_2px_rgba(16,24,40,.06),0_4px_10px_-4px_rgba(16,24,40,.14)] dark:border-zinc-600 dark:bg-zinc-700 dark:text-white" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"}`}>
               {r.label}
             </button>
           ))}
