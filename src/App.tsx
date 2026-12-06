@@ -8,6 +8,7 @@ import Access from "./pages/Access";
 import AdsPage from "./pages/AdsPage";
 import ClaimOwner from "./pages/ClaimOwner";
 import CalendarPage from "./pages/CalendarPage";
+import ClientsPage from "./pages/ClientsPage";
 import Connections from "./pages/Connections";
 import HiringPage from "./pages/HiringPage";
 import Login from "./pages/Login";
@@ -57,6 +58,8 @@ export default function App() {
             element={
               p.key === "overview" ? (
                 <OverviewPage isOwner={me.role === "owner"} firstName={me.name.split(" ")[0]} />
+              ) : p.key === "clients" ? (
+                <ClientsPage isOwner={me.role === "owner"} />
               ) : p.key === "hiring" ? (
                 <HiringPage isOwner={me.role === "owner"} />
               ) : p.key === "sales" ? (

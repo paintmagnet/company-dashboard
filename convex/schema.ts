@@ -8,6 +8,7 @@ export const pageKey = v.union(
   v.literal("hiring"),
   v.literal("ads"),
   v.literal("overview"),
+  v.literal("clients"),
   v.literal("sales"),
   v.literal("setters"),
 );

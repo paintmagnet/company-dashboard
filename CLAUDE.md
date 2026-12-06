@@ -32,6 +32,10 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - Step 8 (Overview, page key `overview`, `convex/overview.ts`): built. One
   query summarises ads, the sales sheets, the call log, upcoming agency calls
   and hiring; sections that are not connected say so.
+- Step 9 (Client overview, page key `clients`, `convex/clients.ts`): built,
+  untested on live data (no client sub-account connected yet). Per client:
+  appointments in the period, showed / no-show / not marked, show rate,
+  bookings per day and the next appointments, all from `appointments`.
 - Not started: whatever else is on the Detail Magnet dashboard (client
   overview, ...): get that list or a link from the owner.
 
@@ -52,6 +56,9 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - `convex/_generated` is gitignored and generated in CI. The Claude cloud
   workspace cannot reach Convex, so backend code can't run there; check the
   Actions log after each push (`gh run list`, `gh run view --log-failed`).
+- To look at pages without a backend, alias `convex/react` and
+  `@convex-dev/auth/react` to mocks that return sample data (a throwaway
+  `preview/` folder, git-excluded) and screenshot with Playwright.
 - For a local typecheck without a deployment, hand-write a stub
   `convex/_generated` (api/server/dataModel) and run
   `npx tsc -p convex/tsconfig.json && npx tsc -b`.
@@ -69,7 +76,7 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - HTTP: `/health`, `POST /projectblue/webhook`, `POST /ghl/webhook` (a "poke": it only triggers a sync of
   the sub-account named in the body or `?location=`). `/jotform/webhook` comes
   with Hiring. Exact routes win over the static catch-all in `convex/http.ts`.
-- App: `/overview`, `/agency-calendar`, `/calendar`, `/sales`, `/setters`, `/ads`, `/hiring`, and owner-only
+- App: `/overview`, `/clients`, `/agency-calendar`, `/calendar`, `/sales`, `/setters`, `/ads`, `/hiring`, and owner-only
   `/connections` and `/access`.
 
 ## GHL sync (`convex/ghl.ts`)
@@ -127,7 +134,8 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   `data-hue` on the app root (variables and helper classes in `src/index.css`:
   `.card`, `.hue-fill`, `.hue-soft`, `.hue-s1..5`, `.fill-hue-1..3`, `.chip-on`,
   `.accent-bar`). Overview violet, calendars teal, B2B sales blue, B2B setting
-  orange, Ad accounts pink, Hiring green, owner pages slate.
+  orange, Ad accounts pink, Hiring green, Client overview amber, owner pages
+  slate.
 - Inside a page everything decorative uses that one colour; text and numbers
   stay neutral. The owner explicitly does not want a different colour per
   element. Exceptions that carry meaning: good/bad (green/red/amber), calendar

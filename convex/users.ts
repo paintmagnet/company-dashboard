@@ -11,7 +11,7 @@ import { MIN_PASSWORD_LENGTH, ownerEmail } from "./config";
 import { currentUser, requireOwner } from "./lib/permissions";
 import { pageKey } from "./schema";
 
-const ALL_PAGES = ["overview", "calendar", "agency-calendar", "hiring", "ads", "sales", "setters"] as const;
+const ALL_PAGES = ["overview", "clients", "calendar", "agency-calendar", "hiring", "ads", "sales", "setters"] as const;
 
 function normalizeEmail(email: string): string {
   const e = email.trim().toLowerCase();
