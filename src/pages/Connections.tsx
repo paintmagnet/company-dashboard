@@ -119,6 +119,51 @@ function MetaSection() {
   );
 }
 
+function GmailSection() {
+  const g = useQuery(api.gmail.status);
+  const saveClient = useMutation(api.gmail.saveClient);
+  const start = useMutation(api.gmail.startConnect);
+  const disconnect = useMutation(api.gmail.disconnect);
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const result = new URLSearchParams(window.location.search).get("gmail");
+  const notes: Record<string, string> = {
+    cancelled: "The Google sign-in was cancelled.",
+    expired: "That sign-in took too long or was opened twice. Press Connect Gmail again.",
+    refused: "Google refused the sign-in. Check the client ID, the secret and the redirect address.",
+    norefresh: "Google didn't hand over a lasting permission. Remove this app at myaccount.google.com/permissions and connect again.",
+  };
+  if (g === undefined) return null;
+  return (
+    <section className="card p-5">
+      <h2 className="flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />Gmail</h2>
+      <p className="mt-1 text-sm text-zinc-500">Sends the interview invite on the Hiring page from your own inbox. It can only send; it cannot read your mail.</p>
+      {result && notes[result] && <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{notes[result]}</p>}
+      {g.email ? (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-2 text-sm"><span className="h-2 w-2 rounded-full bg-emerald-500" />Sending as <b>{g.email}</b></span>
+          <button className="btn" onClick={() => disconnect({}).then(() => toast.success("Gmail disconnected")).catch((e) => toast.error(errorMessage(e)))}>Disconnect</button>
+          {g.error && <p className="w-full text-sm text-red-600">{g.error}</p>}
+        </div>
+      ) : g.hasClient ? (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button className="btn-primary" disabled={busy} onClick={() => { setBusy(true); start({}).then((url) => { window.location.href = url; }).catch((e) => { toast.error(errorMessage(e)); setBusy(false); }); }}>Connect Gmail</button>
+          <button className="btn" onClick={() => disconnect({ forgetClient: true }).catch((e) => toast.error(errorMessage(e)))}>Enter a different client</button>
+          <p className="w-full text-xs text-zinc-500">You'll be sent to Google. Sign in as the address the invites should come from and press Allow.</p>
+        </div>
+      ) : (
+        <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); setBusy(true); saveClient({ clientId, clientSecret }).then(() => { setClientId(""); setClientSecret(""); toast.success("Saved. Now press Connect Gmail."); }).catch((err) => toast.error(errorMessage(err))).finally(() => setBusy(false)); }}>
+          <div><label className="label" htmlFor="g-id">Google client ID</label><input id="g-id" className="input" autoComplete="off" value={clientId} onChange={(e) => setClientId(e.target.value)} required /></div>
+          <div><label className="label" htmlFor="g-secret">Google client secret</label><input id="g-secret" type="password" className="input" autoComplete="off" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} required /></div>
+          <div><span className="label">Redirect address to enter in Google Cloud</span><code className="block break-all rounded-lg bg-zinc-100 px-3 py-2 text-xs dark:bg-zinc-800">{g.redirectUri}</code></div>
+          <button className="btn-primary" disabled={busy}>Save</button>
+        </form>
+      )}
+    </section>
+  );
+}
+
 function GoogleSheets() {
   const g = useQuery(api.hiring.connection);
   const save = useMutation(api.hiring.saveServiceAccount);
@@ -320,6 +365,7 @@ export default function Connections() {
       <MetaSection />
       <BriefKeys />
       <GoogleSheets />
+      <GmailSection />
 
       <h2 className="pt-2 text-base font-semibold">GoHighLevel sub-accounts</h2>
 

@@ -115,7 +115,24 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   2026-12-06): overview tiles and gradient role cards with stage counts, a
   pipeline per role with stage tabs (`STAGES` in `convex/hiring.ts`), applicant
   cards, and a side panel (test task, intro video, contact, tools, pay, notes).
-  Not built: "Send interview invite" email and "Submitted test task" filter.
+- Pipeline: each card and the side panel show the next-step buttons for the
+  applicant's stage (Qualify / Backup / Reject, then Send interview invite,
+  Mark interview booked, Hire). The intro video plays in the card and the panel
+  (Loom, YouTube and Google Drive links are embedded; others open in a tab).
+  "Qualification screen" shows new applicants one at a time with the role's
+  criteria (`CRITERIA` in `convex/hiring.ts`) as a checklist.
+- Interview invite: `hiring.sendInvite` -> `gmail.sendInvite` sends a plain
+  email from the owner's Gmail (`convex/gmail.ts`, scope `gmail.send` only;
+  OAuth client in `integrations` row `gmail_client`, refresh token in `gmail`,
+  redirect `<CONVEX_SITE_URL>/google/oauth/callback`). Subject, text and the
+  booking link (one default, optional per role) are the `settings` row
+  `invite`, edited from "Invite email" on the Hiring page. The dialog shows
+  the exact email before sending. On success the applicant moves to
+  "Interview sent" and a note is added; failures are shown on the card.
+- `hiring.matchInterviews` (cron, 5 min) moves "Interview sent" applicants to
+  "Interview booked" when their email shows up on a GHL Interview-calendar
+  appointment.
+- Not built: "Submitted test task" filter.
 - With a Claude key, each new applicant gets a 1-10 fit score from the written
   answers (`claude-haiku-5-5`); the UI says Claude has not watched the video.
 

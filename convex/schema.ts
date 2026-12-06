@@ -230,7 +230,15 @@ export default defineSchema({
     aiScore: v.optional(v.number()), // 1-10
     aiReason: v.optional(v.string()),
     aiAt: v.optional(v.number()),
+    // Interview invite email: "sending" | "sent" | "failed"
+    inviteStatus: v.optional(v.string()),
+    inviteAt: v.optional(v.number()),
+    inviteBy: v.optional(v.string()),
+    inviteError: v.optional(v.string()),
   }).index("by_submissionId", ["submissionId"]),
+
+  // Small non-secret settings, one JSON value per key ("invite": the interview invite email).
+  settings: defineTable({ key: v.string(), value: v.string() }).index("by_key", ["key"]),
 
   applicantNotes: defineTable({
     submissionId: v.string(),

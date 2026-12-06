@@ -1,9 +1,12 @@
+import { callback as gmailCallback } from "./gmail";
 import { httpRouter } from "convex/server";
 import { registerStaticRoutes } from "@convex-dev/static-hosting";
 import { components, internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 
 const http = httpRouter();
+
+http.route({ path: "/google/oauth/callback", method: "GET", handler: gmailCallback });
 
 http.route({
   path: "/health",

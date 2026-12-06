@@ -86,6 +86,7 @@ export const list = query({
             ...(r?.notes ? [{ id: "first", text: r.notes, by: r.updatedBy ?? null, at: r.updatedAt }] : []),
             ...(notes.get(a.submissionId) ?? []),
           ],
+          invite: r?.inviteStatus ? { status: r.inviteStatus, at: r.inviteAt ?? null, by: r.inviteBy ?? null, error: r.inviteError ?? null } : null,
           aiScore: r?.aiScore ?? null,
           aiReason: r?.aiReason ?? null,
         };
@@ -149,6 +150,131 @@ export const update = mutation({
     };
     if (existing === null) await ctx.db.insert("applicantReviews", { submissionId: args.submissionId, stage: "new", ...patch });
     else await ctx.db.patch("applicantReviews", existing._id, patch);
+    return null;
+  },
+});
+
+// ---------------------------------------------------------------- interview invite
+
+export type InviteSettings = { subject: string; body: string; link: string; links: Record<string, string> };
+const DEFAULT_INVITE: InviteSettings = {
+  subject: "Interview for the {role} role at Paint Magnet",
+  body: [
+    "Hi {first_name},",
+    "",
+    "Thanks for applying for the {role} role at Paint Magnet. We liked your application and would like to invite you to a short interview.",
+    "",
+    "Please pick a time that works for you here:",
+    "{link}",
+    "",
+    "If none of the times fit, just reply to this email.",
+    "",
+    "Emanuel Wetter",
+    "Paint Magnet",
+  ].join("\n"),
+  link: "",
+  links: {},
+};
+
+async function inviteConfig(ctx: QueryCtx): Promise<InviteSettings> {
+  const row = await ctx.db.query("settings").withIndex("by_key", (q) => q.eq("key", "invite")).unique();
+  return row === null ? DEFAULT_INVITE : { ...DEFAULT_INVITE, ...(JSON.parse(row.value) as Partial<InviteSettings>) };
+}
+
+const fill = (text: string, a: { name: string; role: string }, link: string) =>
+  text.replaceAll("{first_name}", a.name.trim().split(/\s+/)[0] ?? "").replaceAll("{name}", a.name.trim()).replaceAll("{role}", a.role).replaceAll("{link}", link);
+
+/** The invite email as it will be sent, and whether sending is possible right now. */
+export const invite = query({
+  args: {},
+  handler: async (ctx) => {
+    await requirePage(ctx, "hiring");
+    const account = await ctx.db.query("integrations").withIndex("by_key", (q) => q.eq("key", "gmail")).unique();
+    return {
+      settings: await inviteConfig(ctx),
+      from: account === null ? null : (JSON.parse(account.token) as { email: string }).email,
+      gmailError: account?.lastError ?? null,
+    };
+  },
+});
+
+export const saveInvite = mutation({
+  args: { subject: v.string(), body: v.string(), link: v.string(), links: v.record(v.string(), v.string()) },
+  handler: async (ctx, args) => {
+    await requireOwner(ctx);
+    const url = (u: string) => u.trim() === "" || /^https:\/\/\S+$/.test(u.trim());
+    if (!url(args.link) || Object.values(args.links).some((u) => !url(u))) throw new ConvexError("A booking link has to start with https://");
+    if (args.subject.trim() === "" || args.body.trim() === "") throw new ConvexError("The email needs a subject and a text");
+    if (!args.body.includes("{link}")) throw new ConvexError("The text has to contain {link}, where the booking link goes");
+    const links: Record<string, string> = {};
+    for (const [role, u] of Object.entries(args.links)) if (u.trim() !== "") links[role] = u.trim();
+    const value = JSON.stringify({ subject: args.subject.trim().slice(0, 200), body: args.body.slice(0, 5000), link: args.link.trim(), links } satisfies InviteSettings);
+    const row = await ctx.db.query("settings").withIndex("by_key", (q) => q.eq("key", "invite")).unique();
+    if (row === null) await ctx.db.insert("settings", { key: "invite", value });
+    else await ctx.db.patch("settings", row._id, { value });
+    return null;
+  },
+});
+
+/** Emails the applicant the interview booking link from the connected Gmail, then moves them to "Interview sent". */
+export const sendInvite = mutation({
+  args: { submissionId: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePage(ctx, "hiring");
+    const applicant = await ctx.db.query("applicants").withIndex("by_submissionId", (q) => q.eq("submissionId", args.submissionId)).unique();
+    if (applicant === null) throw new ConvexError("Applicant not found");
+    const to = applicant.email?.trim() ?? "";
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) throw new ConvexError("This applicant has no usable email address");
+    if ((await ctx.db.query("integrations").withIndex("by_key", (q) => q.eq("key", "gmail")).unique()) === null) throw new ConvexError("Gmail isn't connected yet. The owner connects it on the Connections page.");
+    const cfg = await inviteConfig(ctx);
+    const link = cfg.links[applicant.role] || cfg.link;
+    if (link === "") throw new ConvexError("No interview booking link is set yet. The owner sets it under Invite email on the Hiring page.");
+    const existing = await review(ctx, args.submissionId);
+    if (existing?.inviteStatus === "sending" && Date.now() - (existing.inviteAt ?? 0) < 120_000) throw new ConvexError("An invite to this applicant is being sent right now");
+    const patch = { inviteStatus: "sending", inviteAt: Date.now(), inviteBy: me.name, inviteError: undefined, updatedAt: Date.now(), updatedBy: me.name };
+    if (existing === null) await ctx.db.insert("applicantReviews", { submissionId: args.submissionId, stage: "new", ...patch });
+    else await ctx.db.patch("applicantReviews", existing._id, patch);
+    await ctx.scheduler.runAfter(0, internal.gmail.sendInvite, {
+      submissionId: args.submissionId, to, name: applicant.name, by: me.name,
+      subject: fill(cfg.subject, applicant, link), body: fill(cfg.body, applicant, link),
+    });
+    return null;
+  },
+});
+
+export const inviteResult = internalMutation({
+  args: { submissionId: v.string(), by: v.string(), error: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<null> => {
+    const r = await review(ctx, args.submissionId);
+    if (r === null) return null;
+    if (args.error !== undefined) {
+      await ctx.db.patch("applicantReviews", r._id, { inviteStatus: "failed", inviteError: args.error, inviteAt: Date.now() });
+      return null;
+    }
+    // Only move people forward: someone already booked or hired stays where they are.
+    const early = ["new", "qualified", "contacted", "backup", "shortlist", "test"].includes(r.stage);
+    await ctx.db.patch("applicantReviews", r._id, { inviteStatus: "sent", inviteError: undefined, inviteAt: Date.now(), ...(early ? { stage: "interview_sent", updatedAt: Date.now(), updatedBy: args.by } : {}) });
+    await ctx.db.insert("applicantNotes", { submissionId: args.submissionId, text: "Interview invite emailed.", by: args.by, at: Date.now() });
+    return null;
+  },
+});
+
+/** Invited applicants who have since booked on the GHL Interview calendar move to "Interview booked". */
+export const matchInterviews = internalMutation({
+  args: {},
+  handler: async (ctx): Promise<null> => {
+    const waiting = (await ctx.db.query("applicantReviews").collect()).filter((r) => r.stage === "interview_sent");
+    if (waiting.length === 0) return null;
+    const booked = new Set<string>();
+    const appts = await ctx.db.query("appointments").withIndex("by_kind_start", (q) => q.eq("kind", "agency").gte("startTime", Date.now() - 30 * 86_400_000)).collect();
+    for (const ap of appts) if (ap.category === "interview" && !["cancelled", "invalid"].includes(ap.status) && ap.email) booked.add(ap.email.trim().toLowerCase());
+    for (const r of waiting) {
+      const applicant = await ctx.db.query("applicants").withIndex("by_submissionId", (q) => q.eq("submissionId", r.submissionId)).unique();
+      const email = applicant?.email?.trim().toLowerCase();
+      if (!email || !booked.has(email) || (r.inviteAt ?? 0) === 0) continue;
+      await ctx.db.patch("applicantReviews", r._id, { stage: "interview_booked", updatedAt: Date.now(), updatedBy: "GoHighLevel" });
+      await ctx.db.insert("applicantNotes", { submissionId: r.submissionId, text: "Booked an interview on the GoHighLevel Interview calendar.", by: "GoHighLevel", at: Date.now() });
+    }
     return null;
   },
 });

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "convex/react";
 import {
   Brain, Briefcase, CalendarDays, ChevronDown, ChevronRight, CircleCheck, Clapperboard, ClipboardCheck, Clock, DollarSign, ExternalLink,
-  Headset, LayoutGrid, Mail, MapPin, Monitor, Phone, Play, RefreshCw, Search, Sparkles, StickyNote, Target, TrendingUp, UserCog, Users, Wrench, X,
+  Headset, LayoutGrid, ListChecks, Mail, Send, Settings2, SkipForward, MapPin, Monitor, Phone, Play, RefreshCw, Search, Sparkles, StickyNote, Target, TrendingUp, UserCog, Users, Wrench, X,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ type Applicant = {
   location: string | null; videoUrl: string | null; startWhen: string | null; heardFrom: string | null; earnsNow: string | null;
   wantsToEarn: string | null; worksEst: string | null; skills: Array<{ label: string; level: string }>; answers: Array<{ q: string; a: string }>;
   stage: string; rating: number | null; notes: Note[]; aiScore: number | null; aiReason: string | null;
+  invite: { status: string; at: number | null; by: string | null; error: string | null } | null;
 };
 
 // ---------------------------------------------------------------- pipeline stages and roles
@@ -71,6 +72,149 @@ function level(text: string): { n: number; tone: string; bar: string; box: strin
 }
 const knows = (a: Applicant, tool: RegExp) => a.skills.some((s) => tool.test(s.label) && level(s.level).n > 0);
 
+// ---------------------------------------------------------------- video, next steps, invite
+
+/** A player address for the video hosts applicants use; null when it can only be opened as a link. */
+function embed(url: string): string | null {
+  let m = url.match(/loom\.com\/(?:share|embed)\/([a-f0-9]{16,})/i);
+  if (m) return `https://www.loom.com/embed/${m[1]}?hideEmbedTopBar=true`;
+  m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/);
+  if (m) return `https://www.youtube.com/embed/${m[1]}`;
+  m = url.match(/drive\.google\.com\/file\/d\/([\w-]+)/);
+  if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
+  return null;
+}
+
+function Video({ url }: { url: string }) {
+  const src = embed(url);
+  return (
+    <div>
+      {src && (
+        <div className="aspect-video overflow-hidden rounded-xl bg-black">
+          <iframe src={src} title="Intro video" allow="fullscreen; picture-in-picture" allowFullScreen className="h-full w-full border-0" />
+        </div>
+      )}
+      <a href={url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-violet-700 hover:underline dark:text-violet-300">
+        <ExternalLink size={14} />{src ? "Open the video in a new tab" : "Open the intro video (this host can't be played here)"}
+      </a>
+    </div>
+  );
+}
+
+function InviteLine({ a }: { a: Applicant }) {
+  if (a.invite === null) return null;
+  const at = a.invite.at === null ? "" : new Date(a.invite.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  if (a.invite.status === "sending") return <span className="inline-flex items-center gap-1.5 text-xs text-slate-500"><Send size={13} className="animate-pulse" />Sending the invite…</span>;
+  if (a.invite.status === "failed") return <span className="inline-flex items-start gap-1.5 text-xs text-red-600"><Send size={13} className="mt-0.5 shrink-0" />{a.invite.error ?? "The invite was not sent."}</span>;
+  return <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300"><CircleCheck size={13} />Invite emailed {at}{a.invite.by ? ` by ${a.invite.by}` : ""}</span>;
+}
+
+/** The buttons that move an applicant to the next step of the pipeline. */
+function StageActions({ a, onInvite }: { a: Applicant; onInvite: () => void }) {
+  const update = useMutation(api.hiring.update);
+  const move = (stage: string, done: string) => update({ submissionId: a.submissionId, stage }).then(() => toast.success(done)).catch((e) => toast.error(errorMessage(e)));
+  const qualify = <button key="q" className="btn-primary" onClick={() => move("qualified", `${a.name} is qualified`)}><CircleCheck size={15} />Qualify</button>;
+  const invite = (label: string, primary: boolean) => <button key="i" className={primary ? "btn-primary" : "btn"} disabled={a.invite?.status === "sending"} onClick={onInvite}><Send size={15} />{label}</button>;
+  const backup = <button key="b" className="btn" onClick={() => move("backup", `${a.name} moved to Backup`)}>Backup</button>;
+  const reject = <button key="r" className="btn text-red-600 dark:text-red-400" onClick={() => move("rejected", `${a.name} rejected`)}><X size={15} />Reject</button>;
+  const steps: Record<string, React.ReactNode[]> = {
+    new: [qualify, backup, reject],
+    contacted: [qualify, backup, reject],
+    backup: [qualify, reject],
+    qualified: [invite("Send interview invite", true), backup, reject],
+    interview_sent: [<button key="k" className="btn-primary" onClick={() => move("interview_booked", "Marked as interview booked")}><CalendarDays size={15} />Mark interview booked</button>, invite("Send the invite again", false), reject],
+    interview_booked: [<button key="h" className="btn-primary" onClick={() => move("hired", `${a.name} hired`)}><CircleCheck size={15} />Hire</button>, reject],
+    hired: [<button key="f" className="btn" onClick={() => move("fired", "Marked as fired")}>Mark as fired</button>],
+    fired: [<button key="n" className="btn" onClick={() => move("new", "Moved back to New")}>Move back to New</button>],
+    rejected: [<button key="n" className="btn" onClick={() => move("new", "Moved back to New")}>Move back to New</button>],
+  };
+  return <div className="flex flex-wrap items-center gap-2">{steps[a.stage] ?? steps.new}</div>;
+}
+
+const fillInvite = (text: string, a: Applicant, link: string) =>
+  text.replaceAll("{first_name}", a.name.trim().split(/\s+/)[0] ?? "").replaceAll("{name}", a.name.trim()).replaceAll("{role}", a.role).replaceAll("{link}", link);
+
+function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button aria-label="Close" className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div role="dialog" aria-label={title} className={`card relative max-h-[90vh] w-full overflow-y-auto p-6 ${wide ? "max-w-2xl" : "max-w-xl"}`}>
+        <div className="mb-4 flex items-center gap-3"><span className="accent-bar" /><h2 className="flex-1 text-lg font-semibold">{title}</h2><button aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"><X size={18} /></button></div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Shows the exact email before it goes out; nothing is sent until Send is pressed. */
+function InviteDialog({ a, isOwner, onClose, onSettings }: { a: Applicant; isOwner: boolean; onClose: () => void; onSettings: () => void }) {
+  const cfg = useQuery(api.hiring.invite);
+  const send = useMutation(api.hiring.sendInvite);
+  const [busy, setBusy] = useState(false);
+  if (cfg === undefined) return <Modal title="Interview invite" onClose={onClose}><p className="text-sm text-slate-500">Loading…</p></Modal>;
+  const link = cfg.settings.links[a.role] || cfg.settings.link;
+  const blocker = !a.email ? "This applicant has no email address in the application." : cfg.from === null ? "Gmail isn't connected yet, so the dashboard can't send email." : link === "" ? `No interview booking link is set${cfg.settings.link === "" ? "" : ` for ${a.role}`}.` : null;
+  return (
+    <Modal title={`Interview invite for ${a.name}`} onClose={onClose}>
+      {blocker ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
+          <p>{blocker}</p>
+          {isOwner && cfg.from === null && a.email && <Link to="/connections" className="btn-primary mt-3">Connect Gmail</Link>}
+          {isOwner && cfg.from !== null && a.email && <button className="btn-primary mt-3" onClick={onSettings}>Set the booking link</button>}
+          {!isOwner && <p className="mt-2">Ask the owner to set this up.</p>}
+        </div>
+      ) : (
+        <>
+          <dl className="space-y-1.5 text-sm">
+            <div className="grid grid-cols-[4.5rem_1fr] gap-2"><dt className="text-slate-500">From</dt><dd>{cfg.from}</dd></div>
+            <div className="grid grid-cols-[4.5rem_1fr] gap-2"><dt className="text-slate-500">To</dt><dd>{a.name} &lt;{a.email}&gt;</dd></div>
+            <div className="grid grid-cols-[4.5rem_1fr] gap-2"><dt className="text-slate-500">Subject</dt><dd className="font-medium">{fillInvite(cfg.settings.subject, a, link)}</dd></div>
+          </dl>
+          <pre className="mt-4 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-zinc-50 p-4 font-sans text-sm leading-relaxed dark:bg-zinc-800/60">{fillInvite(cfg.settings.body, a, link)}</pre>
+          {cfg.gmailError && <p className="mt-3 text-sm text-red-600">The last send had a problem: {cfg.gmailError}</p>}
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+            {isOwner && <button className="btn mr-auto" onClick={onSettings}><Settings2 size={15} />Edit the email</button>}
+            <button className="btn" onClick={onClose}>Cancel</button>
+            <button className="btn-primary" disabled={busy} onClick={() => { setBusy(true); send({ submissionId: a.submissionId }).then(() => { toast.success(`Sending the invite to ${a.name}`); onClose(); }).catch((e) => { toast.error(errorMessage(e)); setBusy(false); }); }}>
+              <Send size={15} />{busy ? "Sending…" : "Send the email"}
+            </button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function InviteSettings({ roles, onClose }: { roles: string[]; onClose: () => void }) {
+  const cfg = useQuery(api.hiring.invite);
+  if (cfg === undefined) return <Modal title="Invite email" onClose={onClose} wide><p className="text-sm text-slate-500">Loading…</p></Modal>;
+  return <InviteForm key="form" roles={roles} from={cfg.from} initial={cfg.settings} onClose={onClose} />;
+}
+
+function InviteForm({ roles, from, initial, onClose }: { roles: string[]; from: string | null; initial: { subject: string; body: string; link: string; links: Record<string, string> }; onClose: () => void }) {
+  const save = useMutation(api.hiring.saveInvite);
+  const [f, setF] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal title="Invite email" onClose={onClose} wide>
+      <p className="text-sm text-slate-500">{from ? <>Sent from <b className="text-slate-800 dark:text-zinc-200">{from}</b>.</> : <>Gmail isn't connected yet. <Link to="/connections" className="hue-text font-medium underline">Connect it</Link> so invites can be sent.</>} In the text, {"{first_name}"}, {"{role}"} and {"{link}"} are filled in for each applicant.</p>
+      <div className="mt-4 space-y-4">
+        <div><label className="label" htmlFor="inv-link">Interview booking link (used for every role unless one is set below)</label><input id="inv-link" className="input" placeholder="https://…" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} /></div>
+        <details className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-700" open={Object.keys(f.links).length > 0}>
+          <summary className="cursor-pointer text-sm font-medium">A different link per role</summary>
+          <div className="mt-3 space-y-3">{roles.map((r) => <div key={r}><label className="label" htmlFor={`inv-${r}`}>{r}</label><input id={`inv-${r}`} className="input" placeholder="Leave empty to use the link above" value={f.links[r] ?? ""} onChange={(e) => setF({ ...f, links: { ...f.links, [r]: e.target.value } })} /></div>)}</div>
+        </details>
+        <div><label className="label" htmlFor="inv-subject">Subject</label><input id="inv-subject" className="input" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></div>
+        <div><label className="label" htmlFor="inv-body">Text</label><textarea id="inv-body" className="input min-h-64 font-sans leading-relaxed" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></div>
+      </div>
+      <div className="mt-5 flex justify-end gap-2">
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn-primary" disabled={busy} onClick={() => { setBusy(true); save(f).then(() => { toast.success("Invite email saved"); onClose(); }).catch((e) => { toast.error(errorMessage(e)); setBusy(false); }); }}>Save</button>
+      </div>
+    </Modal>
+  );
+}
+
 // ---------------------------------------------------------------- small pieces
 
 function StagePill({ stage }: { stage: string }) {
@@ -91,12 +235,14 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
-function Card({ a, look, onOpen }: { a: Applicant; look: RoleLook; onOpen: () => void }) {
+function Card({ a, look, onOpen, onInvite }: { a: Applicant; look: RoleLook; onOpen: () => void; onInvite: () => void }) {
+  const [playing, setPlaying] = useState(false);
   const why = motivation(a);
   const past = background(a);
   const task = testTask(a);
   return (
-    <button onClick={onOpen} className={`card block w-full border-l-4 p-5 text-left transition hover:shadow-md ${look.edge}`}>
+    <article className={`card border-l-4 transition hover:shadow-md ${look.edge}`}>
+    <button onClick={onOpen} className="block w-full p-5 pb-4 text-left" aria-label={`Open ${a.name}`}>
       <div className="flex items-start gap-4">
         <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-semibold text-white ${look.head}`}>{initials(a.name)}</div>
         <div className="min-w-0 flex-1">
@@ -129,6 +275,14 @@ function Card({ a, look, onOpen }: { a: Applicant; look: RoleLook; onOpen: () =>
         {a.worksEst && <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><Clock size={12} />US Eastern hours: {a.worksEst}</span>}
       </div>
     </button>
+    {playing && a.videoUrl && <div className="px-5 pb-4"><Video url={a.videoUrl} /></div>}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">
+      {a.videoUrl ? <button className="btn" aria-expanded={playing} onClick={() => setPlaying(!playing)}><Play size={15} />{playing ? "Hide the video" : "Watch the video"}</button> : <span className="text-xs text-slate-500">No intro video</span>}
+      <InviteLine a={a} />
+      <span className="flex-1" />
+      <StageActions a={a} onInvite={onInvite} />
+    </div>
+    </article>
   );
 }
 
@@ -143,7 +297,7 @@ function Section({ icon: Icon, tint, title, children }: { icon: LucideIcon; tint
   );
 }
 
-function Drawer({ a, look, onClose }: { a: Applicant; look: RoleLook; onClose: () => void }) {
+function Drawer({ a, look, onClose, onInvite }: { a: Applicant; look: RoleLook; onClose: () => void; onInvite: () => void }) {
   const update = useMutation(api.hiring.update);
   const addNote = useMutation(api.hiring.addNote);
   const [note, setNote] = useState("");
@@ -189,13 +343,12 @@ function Drawer({ a, look, onClose }: { a: Applicant; look: RoleLook; onClose: (
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-200/70 dark:bg-zinc-800"><ClipboardCheck size={18} className="text-zinc-600 dark:text-zinc-300" /></div>
             <div className="min-w-0"><div className="font-semibold">Test task: {task === null ? "no answer" : willingToTest(a) ? "willing" : "see answer"}</div><div className="truncate text-sm text-zinc-500">{task ?? "No answer about a test task in this application."}</div></div>
           </div>
-          {a.videoUrl ? (
-            <a href={a.videoUrl} target="_blank" rel="noreferrer" className="mt-3 flex items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-4 hover:bg-violet-100 dark:border-violet-900 dark:bg-violet-950/40">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-200/70 dark:bg-violet-900"><Play size={18} className="text-violet-700 dark:text-violet-200" /></div>
-              <div className="min-w-0 flex-1"><div className="font-semibold text-violet-800 dark:text-violet-200">Watch the intro video</div><div className="truncate text-sm text-violet-600 dark:text-violet-300">{a.videoUrl}</div></div>
-              <ExternalLink size={16} className="shrink-0 text-violet-500" />
-            </a>
-          ) : <div className="mt-3 rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-500 dark:border-zinc-700">No intro video link in the application.</div>}
+          <div className="mt-3">{a.videoUrl ? <Video url={a.videoUrl} /> : <div className="rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-500 dark:border-zinc-700">No intro video link in the application.</div>}</div>
+          <div className="mt-5 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900">
+            <div className="mb-2 text-xs font-medium text-slate-500">Next step</div>
+            <StageActions a={a} onInvite={onInvite} />
+            {a.invite && <div className="mt-2.5"><InviteLine a={a} /></div>}
+          </div>
         </div>
 
         {a.aiReason && (
@@ -264,6 +417,83 @@ function Drawer({ a, look, onClose }: { a: Applicant; look: RoleLook; onClose: (
   );
 }
 
+// ---------------------------------------------------------------- qualification screen
+
+/** One new applicant at a time: watch, read, tick the criteria, decide. */
+function Screening({ queue, criteria, lookOf, onOpen }: { queue: Applicant[]; criteria: Record<string, string[]>; lookOf: (role: string) => RoleLook; onOpen: (id: string) => void }) {
+  const [skipped, setSkipped] = useState(0);
+  if (queue.length === 0) return <div className="card p-10 text-center"><CircleCheck size={28} className="mx-auto text-emerald-600" /><p className="mt-3 font-semibold">Nobody is waiting for a first look.</p><p className="mt-1 text-sm text-slate-500">New applications show up here as they come in.</p></div>;
+  const a = queue[skipped % queue.length];
+  return <ScreenOne key={a.submissionId} a={a} left={queue.length} look={lookOf(a.role)} criteria={criteria[a.role] ?? []} onSkip={() => setSkipped(skipped + 1)} onOpen={() => onOpen(a.submissionId)} />;
+}
+
+function ScreenOne({ a, left, look, criteria, onSkip, onOpen }: { a: Applicant; left: number; look: RoleLook; criteria: string[]; onSkip: () => void; onOpen: () => void }) {
+  const update = useMutation(api.hiring.update);
+  const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  const decide = (stage: string, done: string) => update({ submissionId: a.submissionId, stage }).then(() => toast.success(done)).catch((e) => toast.error(errorMessage(e)));
+  const task = testTask(a);
+  const why = motivation(a);
+  const rest = a.answers.filter((x) => x.a !== task && x.a !== why);
+  const met = criteria.filter((c) => ticked[c]).length;
+  return (
+    <section className="card overflow-hidden">
+      <div className="flex flex-wrap items-center gap-4 p-6">
+        <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-lg font-semibold text-white ${look.head}`}>{initials(a.name)}</div>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-2xl font-bold">{a.name}</h2>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${look.soft} ${look.ink}`}>{a.role}</span>
+            {a.aiScore !== null && <Score n={a.aiScore} />}
+            {a.location && <span className="inline-flex items-center gap-1"><MapPin size={13} />{a.location}</span>}
+            <span>applied {day(a.submittedAt)}</span>
+          </div>
+        </div>
+        <div className="text-right text-sm text-slate-500"><b className="text-2xl tabular-nums text-slate-900 dark:text-white">{left}</b><div>left to screen</div></div>
+      </div>
+
+      <div className="grid gap-6 border-t border-zinc-200/80 p-6 lg:grid-cols-2 dark:border-zinc-800">
+        <div className="min-w-0 space-y-5">
+          {a.videoUrl ? <Video url={a.videoUrl} /> : <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-zinc-300 text-sm text-slate-500 dark:border-zinc-700">No intro video in this application</div>}
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+            {[["Earns now", money(a.earnsNow) ?? "–"], ["Wants in 6 months", money(a.wantsToEarn) ?? "–"], ["Can start", a.startWhen ?? "–"], ["US Eastern hours", a.worksEst ?? "–"], ["Test task", task === null ? "no answer" : willingToTest(a) ? "willing" : task], ["Found us on", a.heardFrom ?? "–"]].map(([k, v]) => (
+              <div key={k}><dt className="text-xs text-slate-500">{k}</dt><dd className="font-semibold">{v}</dd></div>
+            ))}
+          </dl>
+          {a.skills.length > 0 && <div className="flex flex-wrap gap-2">{a.skills.map((sk) => { const l = level(sk.level); return <span key={sk.label} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${l.box}`}><span className={`h-1.5 w-1.5 rounded-full ${l.bar}`} /><b>{sk.label}</b><span className={l.tone}>{sk.level}</span></span>; })}</div>}
+          {a.aiReason && <p className="rounded-xl bg-emerald-50 p-4 text-sm leading-relaxed text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-100"><b>Claude's first read: </b>{a.aiReason} <span className="text-emerald-800/70 dark:text-emerald-200/70">(Written answers only; it has not watched the video.)</span></p>}
+        </div>
+
+        <div className="min-w-0 space-y-5">
+          {criteria.length > 0 && (
+            <fieldset className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+              <legend className="px-1 text-sm font-semibold">What makes a qualified {a.role} <span className="font-normal text-slate-500">({met} of {criteria.length} ticked)</span></legend>
+              <div className="space-y-2.5">
+                {criteria.map((c) => (
+                  <label key={c} className="flex cursor-pointer items-start gap-3 text-sm">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 accent-emerald-600" checked={ticked[c] ?? false} onChange={(e) => setTicked({ ...ticked, [c]: e.target.checked })} />
+                    <span className={ticked[c] ? "text-slate-900 dark:text-white" : "text-slate-600 dark:text-zinc-300"}>{c}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {why && <div><h3 className="text-xs font-medium text-slate-500">Motivation</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{why}</p></div>}
+          {rest.map((x) => <div key={x.q}><h3 className="text-xs font-medium text-slate-500">{x.q}</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{x.a}</p></div>)}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-zinc-200/80 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <button className="btn" onClick={onOpen}>Open the full profile</button>
+        <span className="flex-1" />
+        <button className="btn text-red-600 dark:text-red-400" onClick={() => decide("rejected", `${a.name} rejected`)}><X size={15} />Reject</button>
+        <button className="btn" onClick={() => decide("backup", `${a.name} moved to Backup`)}>Backup</button>
+        <button className="btn" onClick={onSkip}><SkipForward size={15} />Skip for now</button>
+        <button className="btn-primary !px-6 !py-2.5 !text-base" onClick={() => decide("qualified", `${a.name} is qualified`)}><CircleCheck size={17} />Qualify</button>
+      </div>
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------- page
 
 export default function HiringPage({ isOwner }: { isOwner: boolean }) {
@@ -276,6 +506,9 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
   const [only, setOnly] = useState<{ test: boolean; video: boolean; est: boolean; slack: boolean }>({ test: false, video: false, est: false, slack: false });
   const [openId, setOpenId] = useState<string | null>(null);
   const [showCriteria, setShowCriteria] = useState(false);
+  const [inviteId, setInviteId] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [screenRole, setScreenRole] = useState("all");
   const [weekAgo] = useState(() => Date.now() - 7 * 86_400_000);
 
   const roles = useMemo(() => {
@@ -308,7 +541,7 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
   const count = (rows: Applicant[], key: string) => rows.filter((a) => a.stage === key).length;
   const failed = sources.sheets.filter((s) => s.lastError);
   const open = openId === null ? null : all.find((a) => a.submissionId === openId) ?? null;
-  const isRole = !["overview", "recent", "best"].includes(view);
+  const isRole = !["overview", "recent", "best", "screen"].includes(view);
   const inRole = isRole ? all.filter((a) => a.role === view) : [];
   const needle = q.trim().toLowerCase();
   const matches = (a: Applicant) =>
@@ -346,7 +579,7 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
   const cards = (empty: string) => (
     <div className="space-y-3">
       <p className="text-sm text-zinc-500">Showing {page.length} of {shown.length} {shown.length === 1 ? "applicant" : "applicants"}</p>
-      {page.map((a) => <Card key={a.submissionId} a={a} look={lookOf(a.role)} onOpen={() => setOpenId(a.submissionId)} />)}
+      {page.map((a) => <Card key={a.submissionId} a={a} look={lookOf(a.role)} onOpen={() => setOpenId(a.submissionId)} onInvite={() => setInviteId(a.submissionId)} />)}
       {shown.length === 0 && <div className="card p-8 text-center text-sm text-zinc-500">{empty}</div>}
       {shown.length > page.length && <p className="text-center text-sm text-zinc-500">Search or filter to narrow down the other {shown.length - page.length}.</p>}
     </div>
@@ -364,6 +597,7 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
             {sources.lastSyncOk === false ? "Sync problem" : sources.lastSyncAt === null ? "First sync running…" : `Synced ${new Date(sources.lastSyncAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
           </span>
           <button className="btn" onClick={() => refresh({}).then(() => toast.success("Reading the sheets again")).catch((e) => toast.error(errorMessage(e)))}><RefreshCw size={15} />Sync sheets</button>
+          {isOwner && <button className="btn" onClick={() => setSettingsOpen(true)}><Settings2 size={15} />Invite email</button>}
         </div>
       </div>
 
@@ -372,7 +606,7 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
 
       {/* Where you are: overview, the two shortcuts, then one tab per role */}
       <nav className="flex flex-wrap gap-2">
-        {[{ key: "overview", label: "Overview", icon: LayoutGrid, n: all.length }, { key: "recent", label: "Recent", icon: Clock, n: all.filter((a) => (a.submittedAt ?? 0) >= weekAgo).length }, { key: "best", label: "Best applicants (AI)", icon: Brain, n: all.filter((a) => (a.aiScore ?? 0) >= 8).length }].map((t) => (
+        {[{ key: "overview", label: "Overview", icon: LayoutGrid, n: all.length }, { key: "recent", label: "Recent", icon: Clock, n: all.filter((a) => (a.submittedAt ?? 0) >= weekAgo).length }, { key: "screen", label: "Qualification screen", icon: ListChecks, n: all.filter((a) => a.stage === "new").length }, { key: "best", label: "Best applicants (AI)", icon: Brain, n: all.filter((a) => (a.aiScore ?? 0) >= 8).length }].map((t) => (
           <Chip key={t.key} active={view === t.key} onClick={() => { setView(t.key); setQ(""); }}><t.icon size={15} />{t.label}<span className="text-xs tabular-nums opacity-70">{t.n}</span></Chip>
         ))}
         <span className="mx-1 w-px self-stretch bg-zinc-200 dark:bg-zinc-800" />
@@ -418,6 +652,21 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
 
       {view === "recent" && <>{search("Search the last 7 days…")}{filters}{cards("Nobody has applied in the last 7 days.")}</>}
 
+      {view === "screen" && (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="flex-1 text-sm text-slate-500">New applicants one at a time, best written answers first. Watch the video, tick what fits, decide.</p>
+            <label className="flex items-center gap-2 text-sm"><span className="text-slate-500">Role</span>
+              <select className="input !w-auto" value={screenRole} onChange={(e) => setScreenRole(e.target.value)}><option value="all">All roles</option>{roles.map((r) => <option key={r} value={r}>{r}</option>)}</select>
+            </label>
+          </div>
+          <Screening
+            queue={all.filter((a) => a.stage === "new" && (screenRole === "all" || a.role === screenRole)).sort((x, y) => (y.aiScore ?? 0) - (x.aiScore ?? 0) || (y.submittedAt ?? 0) - (x.submittedAt ?? 0))}
+            criteria={sources.criteria as Record<string, string[]>} lookOf={lookOf} onOpen={setOpenId}
+          />
+        </>
+      )}
+
       {view === "best" && (
         <>
           <p className="text-sm text-zinc-500">Applicants Claude scored 8 or higher from their written answers and who haven't been interviewed yet. It has not watched the videos.</p>
@@ -456,7 +705,9 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
         </>
       )}
 
-      {open && <Drawer key={open.submissionId} a={open} look={lookOf(open.role)} onClose={() => setOpenId(null)} />}
+      {open && <Drawer key={open.submissionId} a={open} look={lookOf(open.role)} onClose={() => setOpenId(null)} onInvite={() => setInviteId(open.submissionId)} />}
+      {inviteId !== null && !settingsOpen && (() => { const who = all.find((x) => x.submissionId === inviteId); return who ? <InviteDialog a={who} isOwner={isOwner} onClose={() => setInviteId(null)} onSettings={() => setSettingsOpen(true)} /> : null; })()}
+      {settingsOpen && <InviteSettings roles={roles} onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }
