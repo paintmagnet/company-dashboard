@@ -172,7 +172,8 @@ const DEFAULT_INVITE: InviteSettings = {
     "Emanuel Wetter",
     "Paint Magnet",
   ].join("\n"),
-  link: "",
+  // The Paint Magnet GHL "Interview" calendar, so bookings come back through the GHL sync.
+  link: "https://api.leadconnectorhq.com/widget/booking/tGUCkbOetGZtzQlfO47G",
   links: {},
 };
 
