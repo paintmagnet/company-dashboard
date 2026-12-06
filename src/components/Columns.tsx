@@ -39,7 +39,7 @@ export function Columns({ title, total, days, value, format, fill }: {
     <section className="card p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />{title}</h3>
-        <span className="text-lg font-semibold tabular-nums">{total}</span>
+        <span className="shrink-0 whitespace-nowrap text-lg font-semibold tabular-nums">{total}</span>
       </div>
       <div ref={box} className="relative mt-3" onPointerLeave={() => setHover(null)}>
         <svg width={w} height={H} role="img" aria-label={`${title}: ${total} in total`}>

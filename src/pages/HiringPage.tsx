@@ -51,7 +51,7 @@ const EXTRA_LOOKS: RoleLook[] = [
 // ---------------------------------------------------------------- reading an application
 
 const find = (a: Applicant, re: RegExp) => a.answers.find((x) => re.test(x.q))?.a ?? null;
-const testTask = (a: Applicant) => find(a, /test task/i);
+const testTask = (a: Applicant) => { const t = find(a, /test task/i); return t !== null && /^\s*(no answer|n\/?a|-)?\s*$/i.test(t) ? null : t; };
 const willingToTest = (a: Applicant) => /^\s*(yes|yeah|sure|of course|absolutely)/i.test(testTask(a) ?? "");
 const motivation = (a: Applicant) => find(a, /goal|motivat|why do you want|why are you/i);
 const background = (a: Applicant) => find(a, /experience|industr|background|tell us about/i);
@@ -187,7 +187,7 @@ function Drawer({ a, look, onClose }: { a: Applicant; look: RoleLook; onClose: (
 
           <div className="mt-5 flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-200/70 dark:bg-zinc-800"><ClipboardCheck size={18} className="text-zinc-600 dark:text-zinc-300" /></div>
-            <div className="min-w-0"><div className="font-semibold">Test task: {task === null ? "not asked" : willingToTest(a) ? "willing" : "see answer"}</div><div className="truncate text-sm text-zinc-500">{task ?? "This role's form has no test-task question."}</div></div>
+            <div className="min-w-0"><div className="font-semibold">Test task: {task === null ? "no answer" : willingToTest(a) ? "willing" : "see answer"}</div><div className="truncate text-sm text-zinc-500">{task ?? "No answer about a test task in this application."}</div></div>
           </div>
           {a.videoUrl ? (
             <a href={a.videoUrl} target="_blank" rel="noreferrer" className="mt-3 flex items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-4 hover:bg-violet-100 dark:border-violet-900 dark:bg-violet-950/40">
@@ -287,7 +287,7 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
 
   const header = (
     <header>
-      <h1 className="text-3xl font-semibold tracking-tight">Hiring pipeline</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Hiring pipeline</h1>
       <p className="mt-1 text-zinc-500">{applicants && applicants.length > 0 ? <><b className="text-amber-500">{applicants.length}</b> applicants across {roles.length} roles</> : "Everyone who applied, role by role."}</p>
     </header>
   );

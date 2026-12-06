@@ -49,17 +49,8 @@ const sum = (rows: Totals[]): Totals =>
   rows.reduce<Totals>((t, r) => ({ spend: t.spend + r.spend, impressions: t.impressions + r.impressions, clicks: t.clicks + r.clicks, leads: t.leads + r.leads }), zero());
 const cpl = (t: Totals) => (t.leads > 0 ? t.spend / t.leads : null);
 
-// Fixed order, never cycled: an account keeps its colour whatever the filter.
-const ACCOUNT_HUES = [
-  { dot: "bg-[#257de0] dark:bg-[#338ced]", bar: "bg-[#257de0] dark:bg-[#338ced]" },
-  { dot: "bg-[#f47230] dark:bg-[#e76624]", bar: "bg-[#f47230] dark:bg-[#e76624]" },
-  { dot: "bg-[#00b894] dark:bg-[#00a888]", bar: "bg-[#00b894] dark:bg-[#00a888]" },
-  { dot: "bg-[#f2a600] dark:bg-[#d28e05]", bar: "bg-[#f2a600] dark:bg-[#d28e05]" },
-  { dot: "bg-[#ee7fac] dark:bg-[#e24d8b]", bar: "bg-[#ee7fac] dark:bg-[#e24d8b]" },
-  { dot: "bg-[#008a17] dark:bg-[#0aac23]", bar: "bg-[#008a17] dark:bg-[#0aac23]" },
-  { dot: "bg-[#6a4ce2] dark:bg-[#9887ef]", bar: "bg-[#6a4ce2] dark:bg-[#9887ef]" },
-  { dot: "bg-[#ec4647] dark:bg-[#eb6263]", bar: "bg-[#ec4647] dark:bg-[#eb6263]" },
-];
+// Shades of the page's one colour, in a fixed order: an account keeps its shade whatever the filter.
+const ACCOUNT_HUES = ["hue-s2", "hue-s4", "hue-s1", "hue-s5", "hue-s3"].map((c) => ({ dot: c, bar: c }));
 const OTHER_HUE = { dot: "bg-zinc-400", bar: "bg-zinc-400" };
 
 const ACCOUNT_STATUS: Record<number, string> = { 2: "Disabled by Meta", 3: "Unpaid balance", 7: "Pending review", 9: "In grace period", 101: "Closed" };
@@ -74,7 +65,7 @@ function Delta({ now, before, goodWhen }: { now: number | null; before: number |
   const Icon = flat ? Minus : change > 0 ? ArrowUpRight : ArrowDownRight;
   return (
     <span className={`inline-flex items-center gap-1 text-xs font-medium ${good === null ? "text-slate-500" : good ? "text-emerald-600" : "text-red-600"}`}>
-      <Icon size={14} /> {flat ? "no change" : `${Math.abs(change * 100).toFixed(0)}% ${change > 0 ? "more" : "less"}`} than the period before
+      <Icon size={14} /> {flat ? "same as the period before" : `${Math.abs(change * 100).toFixed(0)}% ${change > 0 ? "more" : "less"} than the period before`}
     </span>
   );
 }
@@ -115,7 +106,7 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
 
   const header = (
     <header>
-      <h1 className="text-2xl font-semibold">Ad accounts</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Ad accounts</h1>
       <p className="mt-1 text-sm text-zinc-500">What the Meta ads cost and what they brought in.</p>
     </header>
   );
@@ -305,7 +296,7 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
 
       {/* From view to lead */}
       <section className="card p-5">
-        <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">From seeing an ad to becoming a lead</h3>
+        <h3 className="flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />From seeing an ad to becoming a lead</h3>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           {funnel.map((f, i) => {
             const prevStep = i === 0 ? null : funnel[i - 1].value;
@@ -328,7 +319,7 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
       {/* Accounts side by side */}
       {only === null && spending.length > 1 && (
         <section className="card p-5">
-          <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">Where the money went</h3>
+          <h3 className="flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />Where the money went</h3>
           <div className="mt-3 flex h-3 gap-0.5 overflow-hidden rounded-full">
             {spending.map((a) => <div key={a.accountId} className={hueOf(a.accountId).bar} style={{ width: `${(a.total.spend / Math.max(0.01, total.spend)) * 100}%` }} title={`${a.name}: ${money(a.total.spend, currency)}`} />)}
           </div>
@@ -353,7 +344,7 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
       {/* Campaigns */}
       <section className="card overflow-hidden">
         <div className="flex items-baseline justify-between px-5 pt-5">
-          <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">Campaigns</h3>
+          <h3 className="flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />Campaigns</h3>
           <span className="text-xs text-zinc-400">{campaigns.filter((c) => c.status === "ACTIVE").length} running · {campaigns.length} in this period</span>
         </div>
         {campaigns.length === 0 ? <p className="p-5 text-sm text-zinc-500">No campaign spent anything in this period.</p> : (

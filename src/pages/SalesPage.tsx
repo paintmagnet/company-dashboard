@@ -76,7 +76,7 @@ export default function SalesPage({ isOwner }: { isOwner: boolean }) {
 
   const header = (
     <header>
-      <h1 className="text-2xl font-semibold">B2B sales</h1>
+      <h1 className="text-3xl font-bold tracking-tight">B2B sales</h1>
       <p className="mt-1 text-sm text-zinc-500">From ad spend to a signed painting contractor, step by step.</p>
     </header>
   );
@@ -230,7 +230,7 @@ export default function SalesPage({ isOwner }: { isOwner: boolean }) {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
         <section className="card p-5">
-          <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">On the books, next two weeks</h3>
+          <h3 className="flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />On the books, next two weeks</h3>
           {upcoming.length === 0 ? <p className="mt-3 text-sm text-zinc-500">No discovery calls scheduled in the sheet.</p> : (
             <ul className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
               {upcoming.map((c) => (
@@ -246,7 +246,7 @@ export default function SalesPage({ isOwner }: { isOwner: boolean }) {
         </section>
 
         <section className="card overflow-hidden">
-          <h3 className="px-5 pt-5 text-sm font-medium text-zinc-600 dark:text-zinc-300">Who set the discovery calls</h3>
+          <h3 className="px-5 pt-5 flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />Who set the discovery calls</h3>
           <div className="overflow-x-auto">
             <table className="mt-2 w-full text-sm">
               <thead><tr className="border-b border-zinc-200 dark:border-zinc-800">{["Setter", "Booked", "Showed", "No-show", "Show rate", "Closed"].map((h) => <th key={h} className="px-5 py-2 text-right text-xs font-medium text-zinc-500 first:text-left">{h}</th>)}</tr></thead>
@@ -269,7 +269,7 @@ export default function SalesPage({ isOwner }: { isOwner: boolean }) {
       </div>
 
       <section className="card overflow-hidden">
-        <h3 className="px-5 pt-5 text-sm font-medium text-zinc-600 dark:text-zinc-300">Discovery calls in this period</h3>
+        <h3 className="px-5 pt-5 flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />Discovery calls in this period</h3>
         <div className="overflow-x-auto">
           <table className="mt-2 w-full text-sm">
             <thead><tr className="border-b border-zinc-200 dark:border-zinc-800">{["When", "Owner", "Business", "Revenue", "Setter", "Outcome"].map((h) => <th key={h} className="px-5 py-2 text-left text-xs font-medium text-zinc-500">{h}</th>)}</tr></thead>

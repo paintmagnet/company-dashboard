@@ -31,7 +31,7 @@ export default function SettersPage({ isOwner }: { isOwner: boolean }) {
 
   const header = (
     <header>
-      <h1 className="text-2xl font-semibold">B2B setting</h1>
+      <h1 className="text-3xl font-bold tracking-tight">B2B setting</h1>
       <p className="mt-1 text-sm text-zinc-500">How much the phones are being worked, and what the booked calls turned into.</p>
     </header>
   );
@@ -119,7 +119,7 @@ export default function SettersPage({ isOwner }: { isOwner: boolean }) {
               <div className="text-sm text-slate-500">{k.label}</div>
               <div className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">{k.value}</div>
               <div className="mt-1 text-xs text-slate-500">{k.note}</div>
-              <div className={`mt-2 text-xs font-medium ${k.d === null ? "text-slate-500" : k.d >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+              <div className={`mt-2 text-xs font-medium ${k.d === null || k.d === 0 ? "text-slate-500" : k.d > 0 ? "text-emerald-600" : "text-red-600"}`}>
                 {k.d === null ? "no earlier period to compare" : k.d === 0 ? "same as the period before" : `${Math.abs(k.d)}% ${k.d > 0 ? "more" : "less"} than the period before`}
               </div>
             </div>
@@ -146,7 +146,7 @@ export default function SettersPage({ isOwner }: { isOwner: boolean }) {
 
       {/* Who made the calls */}
       <section>
-        <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">Who made the calls</h3>
+        <h3 className="flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />Who made the calls</h3>
         <p className="mt-0.5 text-xs text-zinc-500">GoHighLevel's own dialer records the person. Calls placed through Project Blue arrive without one, so they are counted together.</p>
         <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {people.map((p) => {
@@ -185,7 +185,7 @@ export default function SettersPage({ isOwner }: { isOwner: boolean }) {
       {/* Day by day, person by person: darker means more dials */}
       {span > 1 && people.length > 0 && (
         <section className="card overflow-hidden">
-          <h3 className="px-5 pt-5 text-sm font-medium text-zinc-600 dark:text-zinc-300">Dials by person and day</h3>
+          <h3 className="px-5 pt-5 flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />Dials by person and day</h3>
           <div className="overflow-x-auto px-5 pb-5">
             <table className="mt-3 border-separate border-spacing-1 text-xs">
               <thead><tr><th />{days.map((d) => <th key={d} className="min-w-9 font-normal text-zinc-500">{new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "narrow" })}<br />{+d.slice(8)}</th>)}</tr></thead>
@@ -213,7 +213,7 @@ export default function SettersPage({ isOwner }: { isOwner: boolean }) {
       )}
 
       <section className="card overflow-hidden">
-        <h3 className="px-5 pt-5 text-sm font-medium text-zinc-600 dark:text-zinc-300">What the booked discovery calls turned into</h3>
+        <h3 className="px-5 pt-5 flex items-center gap-3 text-base font-semibold"><span className="accent-bar" />What the booked discovery calls turned into</h3>
         <p className="px-5 text-xs text-zinc-500">From the “Discovery Calls Booked” tab of the Sales Calls sheet, by the day the call was scheduled for. Names are as typed in the Setter column.</p>
         <div className="overflow-x-auto">
           <table className="mt-2 w-full text-sm">

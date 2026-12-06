@@ -311,7 +311,7 @@ export default function Connections() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold">Connections</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Connections</h1>
         <p className="mt-1 text-sm text-zinc-500">
           Where the dashboard gets its data: Meta Ads, Google Sheets, Project Blue and each GoHighLevel sub-account.
         </p>
