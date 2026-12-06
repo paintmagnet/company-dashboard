@@ -4,14 +4,30 @@ import { api } from "../../convex/_generated/api";
 
 export function AuthCard({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-full items-center justify-center p-6">
-      <div className="card w-full max-w-sm p-6">
-        <div className="mb-5">
-          <div className="mb-3 h-1.5 w-10 rounded-full bg-accent" />
-          <h1 className="text-lg font-semibold">{title}</h1>
-          <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>
+    <div className="grid min-h-screen bg-white lg:grid-cols-[1.05fr_1fr] dark:bg-zinc-950">
+      {/* Brand side: quiet, dark, no decoration beyond the mark and one line. */}
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-[#0b0d12] p-12 text-white lg:flex">
+        <div className="flex items-center gap-3 text-lg font-semibold tracking-tight">
+          <img src="/favicon.svg" alt="" className="h-9 w-9 rounded-lg" />
+          Paint Magnet
         </div>
-        {children}
+        <div>
+          <p className="max-w-md text-4xl font-semibold leading-tight tracking-tight">Every lead, call and hire in one place.</p>
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-zinc-400">The internal dashboard for the Paint Magnet team: ads, sales calls, the phones, clients and hiring.</p>
+        </div>
+        <p className="text-xs text-zinc-500">Internal tool. Access is by invitation only.</p>
+        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#ffd308]/10 blur-3xl" />
+      </div>
+      <div className="flex items-center justify-center p-6 sm:p-12">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 flex items-center gap-3 text-base font-semibold lg:hidden">
+            <img src="/favicon.svg" alt="" className="h-8 w-8 rounded-lg" />
+            Paint Magnet
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          <p className="mt-1.5 text-sm text-zinc-500">{subtitle}</p>
+          <div className="auth-form mt-8">{children}</div>
+        </div>
       </div>
     </div>
   );
@@ -24,7 +40,7 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <AuthCard title="Paint Magnet Dashboard" subtitle="Sign in with the login the owner gave you.">
+    <AuthCard title="Sign in" subtitle="Use the email and password the owner gave you.">
       <form
         className="space-y-4"
         onSubmit={async (e) => {

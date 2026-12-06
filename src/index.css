@@ -83,3 +83,10 @@ body {
   .btn-primary:hover { filter: brightness(1.08); }
   .label { @apply mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400; }
 }
+
+/* Sign-in: neutral and plain, no page colour. */
+.auth-form .input { @apply rounded-lg border-zinc-300 px-3.5 py-2.5 text-[15px] shadow-none; }
+.auth-form .input:focus { border-color: #18181b; box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.08); }
+.auth-form .btn-primary { @apply rounded-lg py-2.5 text-[15px]; background: #111318; box-shadow: none; }
+.auth-form .btn-primary:hover { background: #262a33; filter: none; }
+.dark .auth-form .btn-primary { background: #ffffff; color: #111318; }
