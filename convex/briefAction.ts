@@ -124,6 +124,23 @@ async function transcriptFor(c: Ctx, messageId: string): Promise<{ text: string;
   return { text, source: "deepgram" };
 }
 
+const BRIEF_TOOL = {
+  name: "save_brief",
+  description: "Save the closer's brief for the discovery call.",
+  input_schema: {
+    type: "object",
+    properties: {
+      overview: { type: "string" },
+      company: { type: "string" },
+      goals: { type: "string" },
+      situation: { type: "string" },
+      objections: { type: "array", items: { type: "string" } },
+      talkingPoints: { type: "array", items: { type: "string" } },
+    },
+    required: ["overview", "company", "goals", "situation", "objections", "talkingPoints"],
+  },
+};
+
 async function writeBrief(c: Ctx, transcript: string): Promise<Sections> {
   const a = c.appointment;
   const known = [
@@ -138,7 +155,7 @@ async function writeBrief(c: Ctx, transcript: string): Promise<Sections> {
 
 Write a brief the closer reads two minutes before the discovery call. Use only what the transcript and CRM data support. If something was not discussed, say "Not discussed on the call" instead of guessing. Be specific: use the prospect's own numbers and words where they gave them. Plain sentences, no markdown.
 
-Return ONLY a JSON object with exactly these keys:
+Call the save_brief tool with these fields:
 - "overview": 2-3 sentences. Who this is and how the call went.
 - "company": what the business is, size, team, services, service area, how long in business.
 - "goals": what they want (revenue, jobs per month, growth, type of work).
@@ -159,16 +176,34 @@ ${transcript.slice(0, 60_000)}`;
       "anthropic-version": "2023-06-01",
       "content-type": "application/json",
     },
-    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1500, messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify({
+      model: CLAUDE_MODEL,
+      max_tokens: 4000,
+      tools: [BRIEF_TOOL],
+      tool_choice: { type: "tool", name: BRIEF_TOOL.name },
+      messages: [{ role: "user", content: prompt }],
+    }),
   });
   if (res.status === 401) throw new Error("Claude rejected the API key. Replace it on the Connections page.");
   if (!res.ok) throw new Error(`Claude ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  const body = (await res.json()) as { content?: Array<{ type: string; text?: string }> };
-  const text = body.content?.find((b) => b.type === "text")?.text ?? "";
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("Claude's answer could not be read. Try writing the brief again.");
-  const raw = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+  const body = (await res.json()) as {
+    stop_reason?: string;
+    content?: Array<{ type: string; text?: string; name?: string; input?: Record<string, unknown> }>;
+  };
+  let raw = body.content?.find((b) => b.type === "tool_use" && b.name === BRIEF_TOOL.name)?.input ?? null;
+  if (raw === null) {
+    const text = body.content?.filter((b) => b.type === "text").map((b) => b.text ?? "").join("") ?? "";
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    try {
+      raw = start >= 0 && end > start ? (JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>) : null;
+    } catch {
+      raw = null;
+    }
+  }
+  if (raw === null) {
+    throw new Error(`Claude's answer could not be read (stop reason: ${body.stop_reason ?? "unknown"}). Try writing the brief again.`);
+  }
   const str = (x: unknown) => (typeof x === "string" && x.trim() !== "" ? x.trim() : "Not discussed on the call");
   const list = (x: unknown) => (Array.isArray(x) ? x.map((i) => String(i).trim()).filter(Boolean).slice(0, 10) : []);
   return {
