@@ -132,19 +132,23 @@ export default function OverviewPage({ isOwner, firstName }: { isOwner: boolean;
       </div>
 
       {(alerts.length > 0 || wins.length > 0) && (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className={`grid gap-5 ${alerts.length > 0 && wins.length > 0 ? "lg:grid-cols-2" : ""}`}>
+          {alerts.length > 0 && (
           <section className="rounded-[22px] border border-amber-200 bg-amber-50 p-5 dark:border-amber-900/60 dark:bg-amber-950/30">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200"><AlertTriangle size={16} />Needs a look</h2>
             {alerts.length === 0 ? <p className="mt-2 text-sm text-amber-900/80 dark:text-amber-200/70">Nothing stands out as a problem in this period.</p> : (
               <ul className="mt-2 space-y-2 text-sm text-amber-950 dark:text-amber-100">{alerts.map((x) => <li key={x} className="flex gap-2"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />{x}</li>)}</ul>
             )}
           </section>
+          )}
+          {wins.length > 0 && (
           <section className="rounded-[22px] border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-emerald-900 dark:text-emerald-200"><CircleCheck size={16} />Working well</h2>
             {wins.length === 0 ? <p className="mt-2 text-sm text-emerald-900/80 dark:text-emerald-200/70">Nothing to call a win yet in this period.</p> : (
               <ul className="mt-2 space-y-2 text-sm text-emerald-950 dark:text-emerald-100">{wins.map((x) => <li key={x} className="flex gap-2"><CircleCheck size={15} className="mt-0.5 shrink-0 text-emerald-600" />{x}</li>)}</ul>
             )}
           </section>
+          )}
         </div>
       )}
 

@@ -269,19 +269,23 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
 
       {/* What needs a look, and what is working */}
       {(alerts.length > 0 || wins.length > 0) && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className={`grid gap-4 ${alerts.length > 0 && wins.length > 0 ? "lg:grid-cols-2" : ""}`}>
+          {alerts.length > 0 && (
           <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900/60 dark:bg-amber-950/30">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200"><AlertTriangle size={16} /> Needs a look</h3>
             {alerts.length === 0 ? <p className="mt-2 text-sm text-amber-900/70 dark:text-amber-200/70">Nothing stands out as a problem in this period.</p> : (
               <ul className="mt-2 space-y-2 text-sm text-amber-950 dark:text-amber-100">{alerts.slice(0, 6).map((a) => <li key={a} className="flex gap-2"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />{a}</li>)}</ul>
             )}
           </section>
+          )}
+          {wins.length > 0 && (
           <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-emerald-900 dark:text-emerald-200"><TrendingUp size={16} /> Working well</h3>
             {wins.length === 0 ? <p className="mt-2 text-sm text-emerald-900/70 dark:text-emerald-200/70">Not enough leads yet in this period to call a winner.</p> : (
               <ul className="mt-2 space-y-2 text-sm text-emerald-950 dark:text-emerald-100">{wins.map((a) => <li key={a} className="flex gap-2"><CircleCheck size={15} className="mt-0.5 shrink-0 text-emerald-600" />{a}</li>)}</ul>
             )}
           </section>
+          )}
         </div>
       )}
 

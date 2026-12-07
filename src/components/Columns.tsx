@@ -28,7 +28,7 @@ export function Columns({ title, total, days, value, format, fill }: {
     ro.observe(box.current);
     return () => ro.disconnect();
   }, []);
-  const H = 190, L = 44, R = 8, T = 10, B = 24;
+  const H = 230, L = 44, R = 8, T = 10, B = 24;
   const max = niceMax(Math.max(0, ...days.map((d) => d.v ?? 0)));
   const band = (w - L - R) / Math.max(1, days.length);
   const bw = Math.max(2, Math.min(24, band - 2));

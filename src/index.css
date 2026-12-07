@@ -6,6 +6,10 @@
   --color-accent: #ffd308;
   --color-accent-ink: #1a1a1a;
   --radius-card: 0.625rem;
+  /* Darker greys than Tailwind's defaults, so small labels and notes stay readable. */
+  --color-slate-400: #7b8494;
+  --color-slate-500: #5a6372;
+  --color-zinc-500: #5f6470;
   --font-sans: "Outfit Variable", "Outfit", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -88,12 +92,27 @@ body {
 button:active:not(:disabled) { transform: scale(0.98); }
 .accent-bar { width: 6px; align-self: stretch; min-height: 2rem; border-radius: 6px; background: linear-gradient(180deg, var(--h-mid), var(--h-dark)); box-shadow: 0 0 14px var(--h-glow); flex: none; }
 
+
+/* ---- Calm, data-first finish (owner feedback 2026-12-07: "too shiny").
+   Plain light-grey page, white cards with a thin neutral border, no glows,
+   solid colour fills. The page colour stays on the active menu item, section
+   markers, bars and charts only. */
+:root, [data-hue] { --h-fill: var(--h-dark); --h-ring: #e4e7ec; --h-glow: transparent; }
+.dark, .dark [data-hue], .dark[data-hue] { --h-ring: #2e2e33; --h-glow: transparent; }
+.app-ground { background: #f6f7f9; }
+.dark .app-ground { background: #0f0f11; }
+.outline-hue { border: 1px solid var(--h-ring); background: var(--surface); }
+.hue-glow { box-shadow: none; }
+.accent-bar { box-shadow: none; width: 4px; }
+.pill[aria-pressed="true"], .pill.on { border-color: #b9bfc9; box-shadow: 0 1px 2px rgba(16, 24, 40, .08); }
+.dark .pill[aria-pressed="true"], .dark .pill.on { border-color: #6b6b73; }
+
 @layer components {
-  .card { border-radius: 22px; border: 1.5px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--h-ring) border-box; box-shadow: 0 22px 48px -30px var(--h-glow); }
+  .card { border-radius: 16px; border: 1px solid var(--h-ring); background: var(--surface); box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }
   .input { @apply w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm outline-none dark:border-zinc-700 dark:bg-zinc-900; }
   .input:focus { border-color: var(--h-mid); box-shadow: 0 0 0 3px var(--h-haze); }
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800; }
-  .btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-50; background: var(--h-fill); box-shadow: 0 8px 20px -8px var(--h-glow); }
+  .btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-50; background: var(--h-fill); }
   .btn-primary:hover { filter: brightness(1.08); }
   .label { @apply mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400; }
 }

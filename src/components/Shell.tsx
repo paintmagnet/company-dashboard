@@ -41,7 +41,7 @@ export default function Shell({ me, pages, children }: { me: Me; pages: typeof P
 
   return (
     <div data-hue={hue} className="app-ground flex min-h-full">
-      <aside className={`outline-hue sticky top-4 my-4 ml-4 flex h-[calc(100vh-2rem)] shrink-0 flex-col rounded-3xl ${collapsed ? "w-16" : "w-60"}`} style={{ boxShadow: "0 20px 50px -24px var(--h-glow)" }}>
+      <aside className={`outline-hue sticky top-4 my-4 ml-4 flex h-[calc(100vh-2rem)] shrink-0 flex-col rounded-3xl ${collapsed ? "w-16" : "w-60"}`}>
         <div className="flex h-16 items-center gap-2 px-3">
           <button className="btn !border-0 !p-2" onClick={toggleSidebar} aria-label="Toggle sidebar"><PanelLeft size={18} /></button>
           {!collapsed && (
