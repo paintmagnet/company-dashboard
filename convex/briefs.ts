@@ -160,6 +160,16 @@ export const regenerate = mutation({
 // ---------------------------------------------------------------- keys (Connections page)
 
 /** Which keys are set. Owner only. Never returns the keys. */
+/** What the brief needs that is still missing; any calendar viewer may see this, never the keys. */
+export const readiness = query({
+  args: {},
+  handler: async (ctx) => {
+    await requirePage(ctx, "agency-calendar");
+    const has = async (key: string) => (await ctx.db.query("integrations").withIndex("by_key", (q) => q.eq("key", key)).unique()) !== null;
+    return { claude: await has("anthropic"), speech: await has("deepgram") };
+  },
+});
+
 export const keys = query({
   args: {},
   handler: async (ctx) => {

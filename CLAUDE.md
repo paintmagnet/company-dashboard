@@ -97,6 +97,10 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   Claude return six sections as JSON. Failures and "no call yet" are retried
   on later syncs (max 6) and shown on the appointment, never hidden.
 - Keys live in `integrations` rows `anthropic` and `deepgram`.
+- Checked on live data 2026-12-07: for a real discovery booking the matching
+  picks the right setting call (16-min GHL dialer call during which the
+  discovery call was booked), but GHL has no transcript for it, so briefs need
+  BOTH keys. `briefs.readiness` tells the calendar panel which is missing.
 - Project Blue (the team's dialer, app.tryprojectblue.com) posts dialer events
   to `POST /projectblue/webhook?key=<secret>` (`convex/projectblue.ts`). Calls
   land in `calls`, keyed by the prospect's last 10 phone digits;

@@ -167,8 +167,18 @@ function BriefPanel({ a }: { a: Appt }) {
     </button>
   );
   const b = a.brief;
+  const ready = useQuery(api.briefs.readiness);
+  const missing = ready === undefined || b?.status === "ready" ? [] : [
+    ...(ready.claude ? [] : ["a Claude API key, which writes the brief"]),
+    ...(ready.speech ? [] : ["a speech-to-text (Deepgram) key, because GoHighLevel does not transcribe your calls"]),
+  ];
   return (
     <section className="mt-5">
+      {missing.length > 0 && (
+        <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          Briefs can't be written yet. Still needed: {missing.join(", and ")}. Both are added on the <Link to="/connections" className="font-medium underline">Connections</Link> page.
+        </div>
+      )}
       <div className="mb-2 flex items-center justify-between">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold"><FileText size={15} /> Call brief</h3>
         {b?.status === "ready" ? again("Write again") : b?.status === "pending" ? null : again(b ? "Try again" : "Write the brief")}
