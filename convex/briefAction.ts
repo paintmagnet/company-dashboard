@@ -178,9 +178,9 @@ ${transcript.slice(0, 60_000)}`;
     },
     body: JSON.stringify({
       model: CLAUDE_MODEL,
-      max_tokens: 4000,
+      max_tokens: 16000,
       tools: [BRIEF_TOOL],
-      tool_choice: { type: "tool", name: BRIEF_TOOL.name },
+      tool_choice: { type: "auto" },
       messages: [{ role: "user", content: prompt }],
     }),
   });
