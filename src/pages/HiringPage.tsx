@@ -120,9 +120,9 @@ function StageActions({ a, onInvite }: { a: Applicant; onInvite: () => void }) {
   const backup = <button key="b" className="btn" onClick={() => move("backup", `${a.name} moved to Backup`)}>Backup</button>;
   const reject = <button key="r" className="btn text-red-600 dark:text-red-400" onClick={() => move("rejected", `${a.name} rejected`)}><X size={15} />Reject</button>;
   const steps: Record<string, React.ReactNode[]> = {
-    new: [qualify, backup, reject],
-    contacted: [qualify, backup, reject],
-    backup: [qualify, reject],
+    new: [invite("Invite now", false), qualify, backup, reject],
+    contacted: [invite("Invite now", false), qualify, backup, reject],
+    backup: [invite("Invite now", false), qualify, reject],
     qualified: [invite("Send interview invite", true), backup, reject],
     interview_sent: [<button key="k" className="btn-primary" onClick={() => move("interview_booked", "Marked as interview booked")}><CalendarDays size={15} />Mark interview booked</button>, invite("Send the invite again", false), reject],
     interview_booked: [<button key="h" className="btn-primary" onClick={() => move("hired", `${a.name} hired`)}><CircleCheck size={15} />Hire</button>, reject],
@@ -279,9 +279,12 @@ function Card({ a, look, onOpen, onInvite }: { a: Applicant; look: RoleLook; onO
     </button>
     {playing && a.videoUrl && <div className="px-5 pb-4"><Video url={a.videoUrl} /></div>}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">
-      {a.videoUrl ? <button className="btn" aria-expanded={playing} onClick={() => setPlaying(!playing)}><Play size={15} />{playing ? "Hide the video" : "Watch the video"}</button> : <span className="text-xs text-slate-500">No intro video</span>}
+      {a.videoUrl ? (
+        <button className="btn min-w-56 flex-1 justify-center py-2.5" aria-expanded={playing} onClick={() => setPlaying(!playing)}>
+          <Play size={16} />{playing ? "Hide the video" : "Watch the video"}
+        </button>
+      ) : <span className="flex-1 text-xs text-slate-500">No intro video</span>}
       <InviteLine a={a} />
-      <span className="flex-1" />
       <StageActions a={a} onInvite={onInvite} />
     </div>
     </article>
