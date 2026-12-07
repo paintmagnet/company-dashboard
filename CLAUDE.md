@@ -101,6 +101,10 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   picks the right setting call (16-min GHL dialer call during which the
   discovery call was booked), but GHL has no transcript for it, so briefs need
   BOTH keys. `briefs.readiness` tells the calendar panel which is missing.
+- Verified end to end 2026-12-07 (Franklin Landaverde, Deepgram + Sonnet 5.5).
+  Claude answers through the `save_brief` tool with `tool_choice: auto`:
+  Sonnet 5.5 rejects a forced tool choice, and it thinks first, so
+  `max_tokens` is 16000 (1500 cut the answer off).
 - Project Blue (the team's dialer, app.tryprojectblue.com) posts dialer events
   to `POST /projectblue/webhook?key=<secret>` (`convex/projectblue.ts`). Calls
   land in `calls`, keyed by the prospect's last 10 phone digits;
