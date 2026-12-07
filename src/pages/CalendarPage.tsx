@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, Fragment } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "convex/react";
 import { ChevronLeft, ChevronRight, ExternalLink, FileText, Mail, MapPin, Phone, RefreshCw, Video, X } from "lucide-react";
@@ -49,7 +49,7 @@ type Appt = {
   rescheduledAt: number | null;
 };
 
-type Cat = { key: string; label: string; dot: string; chip: string; pill: string; on: boolean };
+type Cat = { key: string; label: string; dot: string; chip: string; pill: string; on: boolean; sales?: boolean };
 
 const PILL = {
   violet: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200",
@@ -58,17 +58,21 @@ const PILL = {
   sky: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
   emerald: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
   zinc: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  // Sales calls are solid so they stand out; everything else is a plain white chip with a coloured dot.
+  salesViolet: "bg-violet-600 text-white dark:bg-violet-500",
+  salesOrange: "bg-orange-500 text-white dark:bg-orange-500",
+  plain: "border border-zinc-200 bg-white text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
 };
 
 const CATS: Record<Kind, Cat[]> = {
   agency: [
-    { pill: PILL.violet, key: "discovery", label: "Discovery", dot: "bg-violet-500", chip: "border-l-violet-500", on: true },
-    { pill: PILL.indigo, key: "intro", label: "Intro call", dot: "bg-indigo-500", chip: "border-l-indigo-500", on: true },
-    { pill: PILL.amber, key: "followup", label: "Follow-up", dot: "bg-amber-500", chip: "border-l-amber-500", on: true },
-    { pill: PILL.sky, key: "interview", label: "Interviews", dot: "bg-sky-500", chip: "border-l-sky-500", on: false },
-    { pill: PILL.emerald, key: "onboarding", label: "Onboarding", dot: "bg-emerald-500", chip: "border-l-emerald-500", on: false },
-    { pill: PILL.zinc, key: "callback", label: "Call backs", dot: "bg-zinc-400", chip: "border-l-zinc-400", on: false },
-    { pill: PILL.zinc, key: "other", label: "Other", dot: "bg-zinc-400", chip: "border-l-zinc-400", on: false },
+    { pill: PILL.salesViolet, key: "discovery", label: "Discovery", dot: "bg-violet-600", chip: "border-l-violet-600", on: true, sales: true },
+    { pill: PILL.salesOrange, key: "followup", label: "Follow-up", dot: "bg-orange-500", chip: "border-l-orange-500", on: true, sales: true },
+    { pill: PILL.plain, key: "intro", label: "Intro call", dot: "bg-sky-500", chip: "border-l-zinc-300", on: true },
+    { pill: PILL.plain, key: "interview", label: "Interviews", dot: "bg-emerald-500", chip: "border-l-zinc-300", on: false },
+    { pill: PILL.plain, key: "onboarding", label: "Onboarding", dot: "bg-amber-500", chip: "border-l-zinc-300", on: false },
+    { pill: PILL.plain, key: "callback", label: "Call backs", dot: "bg-zinc-400", chip: "border-l-zinc-300", on: false },
+    { pill: PILL.plain, key: "other", label: "Other", dot: "bg-zinc-400", chip: "border-l-zinc-400", on: false },
   ],
   client: [
     { pill: PILL.amber, key: "appointment", label: "Appointments", dot: "bg-amber-500", chip: "border-l-amber-500", on: true },
@@ -121,10 +125,13 @@ function Card({ a, cat, showClient, onOpen }: { a: Appt; cat: Cat | undefined; s
   return (
     <button
       onClick={onOpen}
-      className={`w-full rounded-lg border border-l-4 border-zinc-200 bg-white p-2 text-left text-xs shadow-sm hover:border-zinc-300 hover:shadow dark:border-zinc-800 dark:bg-zinc-900 ${cat?.chip ?? "border-l-zinc-400"} ${off ? "opacity-50" : ""}`}
+      className={`w-full rounded-lg border border-l-4 p-2 text-left text-xs shadow-sm hover:shadow ${cat?.sales ? "border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800" : "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"} ${cat?.chip ?? "border-l-zinc-300"} ${off ? "opacity-50" : ""}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-medium text-zinc-500">{time(a.startTime)}</span>
+        <span className="flex items-center gap-1.5 font-medium text-zinc-500">
+          {time(a.startTime)}
+          {cat?.sales && <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${cat.pill}`}>Sales call</span>}
+        </span>
         {a.status !== "confirmed" && st && <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${st.cls}`}>{st.label}</span>}
       </div>
       <div className={`mt-0.5 flex items-center gap-1 text-sm font-medium ${off ? "line-through" : ""}`}>
@@ -414,16 +421,22 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
           </div>
         )}
         <div className="flex flex-wrap items-center gap-1.5">
-          {cats.map((c) => {
+          {cats.map((c, i) => {
             const active = on.has(c.key);
+            const heading = cats.some((x) => x.sales) && (i === 0 || !!cats[i - 1].sales !== !!c.sales)
+              ? <span className={`text-xs font-medium text-zinc-500 ${i === 0 ? "" : "ml-2"}`}>{c.sales ? "Sales calls" : "Other calls"}</span>
+              : null;
             return (
+              <Fragment key={c.key}>
+              {heading}
               <button
                 key={c.key}
                 onClick={() => setOn((prev) => { const n = new Set(prev); if (n.has(c.key)) n.delete(c.key); else n.add(c.key); return n; })}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${active ? "border-zinc-400 bg-zinc-100 font-medium dark:border-zinc-500 dark:bg-zinc-800" : "border-zinc-200 text-zinc-400 dark:border-zinc-800"}`}
               >
-                <span className={`h-2 w-2 rounded-full ${c.dot} ${active ? "" : "opacity-40"}`} />{c.label}
+                <span className={`h-2 w-2 ${c.sales ? "rounded-sm" : "rounded-full"} ${c.dot} ${active ? "" : "opacity-40"}`} />{c.label}
               </button>
+              </Fragment>
             );
           })}
         </div>
@@ -466,9 +479,10 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
                           key={a._id}
                           onClick={() => setOpen(a)}
                           title={`${time(a.startTime)} ${a.contactName ?? a.title}`}
-                          className={`flex w-full items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-xs hover:brightness-95 ${catOf(a)?.pill ?? PILL.zinc} ${off ? "line-through opacity-50" : ""}`}
+                          className={`flex w-full items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-xs hover:brightness-95 ${catOf(a)?.pill ?? PILL.plain} ${off ? "line-through opacity-50" : ""}`}
                         >
-                          <span className="shrink-0 font-medium">{time(a.startTime).replace(":00", "").replace(" ", "").toLowerCase()}</span>
+                          {!catOf(a)?.sales && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${catOf(a)?.dot ?? "bg-zinc-400"}`} />}
+                          <span className="shrink-0 font-medium tabular-nums">{time(a.startTime).replace(" ", "").toLowerCase()}</span>
                           <span className="truncate">{a.contactName ?? a.title}{kind === "client" ? ` · ${a.locationName}` : ""}</span>
                           {a.brief?.status === "ready" && <FileText size={11} className="ml-auto shrink-0" aria-label="Brief ready" />}
                         </button>
