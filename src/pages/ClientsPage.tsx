@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "convex/react";
 import { AlertTriangle, CalendarDays, MapPin } from "lucide-react";
 import { api } from "../../convex/_generated/api";
+import { useStableQuery } from "../lib/useStableQuery";
 import { Columns } from "../components/Columns";
 import { PeriodPicker } from "../components/PeriodPicker";
-import { PERIODS, num, share, shift, ymd, type PeriodKey } from "../lib/period";
+import { preset, num, share, shift, ymd, type Range } from "../lib/period";
 
 type Client = {
   locationId: string; name: string; active: boolean; lastSyncAt: number | null; lastError: string | null;
@@ -14,13 +14,12 @@ type Client = {
 };
 
 export default function ClientsPage({ isOwner }: { isOwner: boolean }) {
-  const [periodKey, setPeriodKey] = useState<PeriodKey>("30d");
+  const [range, setRange] = useState<Range>(() => preset("30d"));
   const [nowMs] = useState(() => Math.floor(Date.now() / 300_000) * 300_000);
-  const period = PERIODS.find((p) => p.key === periodKey)!;
-  const from = period.from();
-  const to = period.to();
+  const from = range.from;
+  const to = range.to;
   const span = Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1;
-  const data = useQuery(api.clients.overview, { fromMs: from.getTime(), toMs: shift(to, 1).getTime() - 1, nowMs });
+  const { data, stale } = useStableQuery(api.clients.overview, { fromMs: from.getTime(), toMs: shift(to, 1).getTime() - 1, nowMs });
 
   const header = (
     <header>
@@ -50,8 +49,8 @@ export default function ClientsPage({ isOwner }: { isOwner: boolean }) {
   const when = (ms: number) => new Date(ms).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">{header}<PeriodPicker value={periodKey} onChange={setPeriodKey} /></div>
+    <div className={`space-y-6 transition-opacity duration-150 ${stale ? "opacity-75" : ""}`} aria-busy={stale}>
+      <div className="flex flex-wrap items-end justify-between gap-4">{header}<PeriodPicker value={range} onChange={setRange} /></div>
 
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {[

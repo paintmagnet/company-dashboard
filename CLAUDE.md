@@ -166,6 +166,15 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   categories, pipeline stage dots, and one colour per role on Hiring.
 - Show the owner design options on the canvas before building a new look.
 
+## Periods
+- Pages with a period use `PeriodPicker` (`src/components/PeriodPicker.tsx`):
+  quick buttons, a "More" menu with the other presets (`PRESETS` in
+  `src/lib/period.ts`) and custom from/to dates. `maxDays={62}` on pages whose
+  data only goes back 62 days (Ad accounts, B2B setting).
+- Period-driven queries use `useStableQuery` (`src/lib/useStableQuery.ts`) so
+  the previous numbers stay on screen, slightly dimmed, while the new period
+  loads. Plain `useQuery` blanks the page for a moment on every switch.
+
 ## Rules
 - Every query/mutation checks identity and page permission
   (`convex/lib/permissions.ts`); hiding nav items is not enough.

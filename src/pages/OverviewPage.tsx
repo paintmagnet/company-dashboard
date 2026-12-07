@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "convex/react";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight, CircleCheck, FileText, Minus, Plug } from "lucide-react";
 import { api } from "../../convex/_generated/api";
+import { useStableQuery } from "../lib/useStableQuery";
 import { Columns } from "../components/Columns";
 import { PeriodPicker } from "../components/PeriodPicker";
-import { PERIODS, duration, money, num, share, shift, ymd, type PeriodKey } from "../lib/period";
+import { preset, duration, money, num, share, shift, ymd, type Range } from "../lib/period";
 
 const CATEGORY: Record<string, string> = { discovery: "Discovery call", intro: "Intro call", followup: "Follow-up call", interview: "Interview", onboarding: "Onboarding", callback: "Call back", other: "Call" };
 
@@ -37,13 +37,12 @@ function Off({ children, to, isOwner }: { children: React.ReactNode; to: string;
 }
 
 export default function OverviewPage({ isOwner, firstName }: { isOwner: boolean; firstName: string }) {
-  const [periodKey, setPeriodKey] = useState<PeriodKey>("7d");
+  const [range, setRange] = useState<Range>(() => preset("7d"));
   const [nowMs] = useState(() => Math.floor(Date.now() / 300_000) * 300_000);
-  const period = PERIODS.find((p) => p.key === periodKey)!;
-  const from = period.from();
-  const to = period.to();
+  const from = range.from;
+  const to = range.to;
   const span = Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1;
-  const d = useQuery(api.overview.summary, {
+  const { data: d, stale } = useStableQuery(api.overview.summary, {
     from: ymd(from), to: ymd(to), prevFrom: ymd(shift(from, -span)), prevTo: ymd(shift(from, -1)),
     fromMs: from.getTime(), toMs: shift(to, 1).getTime() - 1, nowMs,
   });
@@ -117,8 +116,8 @@ export default function OverviewPage({ isOwner, firstName }: { isOwner: boolean;
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">{header}<PeriodPicker value={periodKey} onChange={setPeriodKey} /></div>
+    <div className={`space-y-6 transition-opacity duration-150 ${stale ? "opacity-75" : ""}`} aria-busy={stale}>
+      <div className="flex flex-wrap items-end justify-between gap-4">{header}<PeriodPicker value={range} onChange={setRange} /></div>
 
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {tiles.map((k) => (

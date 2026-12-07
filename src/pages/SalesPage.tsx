@@ -4,10 +4,11 @@ import { useMutation, useQuery } from "convex/react";
 import { AlertTriangle, CircleCheck, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
+import { useStableQuery } from "../lib/useStableQuery";
 import { Columns } from "../components/Columns";
 import { PeriodPicker, SyncDot } from "../components/PeriodPicker";
 import { errorMessage } from "../lib/pages";
-import { PERIODS, clock, dayLabel, money, num, share, shift, today, ymd, type PeriodKey } from "../lib/period";
+import { preset, clock, dayLabel, money, num, share, shift, today, ymd, type Range } from "../lib/period";
 
 type Call = {
   key: string; name: string; business: string | null; revenue: string | null; location: string | null;
@@ -64,12 +65,11 @@ function Bars({ title, rows, hint }: { title: string; hint?: string; rows: Array
 }
 
 export default function SalesPage({ isOwner }: { isOwner: boolean }) {
-  const [periodKey, setPeriodKey] = useState<PeriodKey>("30d");
-  const period = PERIODS.find((p) => p.key === periodKey)!;
-  const from = period.from();
-  const to = period.to();
+  const [range, setRange] = useState<Range>(() => preset("30d"));
+  const from = range.from;
+  const to = range.to;
   const span = Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1;
-  const data = useQuery(api.b2b.overview, { from: ymd(from), to: ymd(to) });
+  const { data, stale } = useStableQuery(api.b2b.overview, { from: ymd(from), to: ymd(to) });
   // Calls already on the books for the next two weeks, whatever period is picked.
   const ahead = useQuery(api.b2b.overview, { from: ymd(today()), to: ymd(shift(today(), 14)) });
   const refresh = useMutation(api.b2b.refresh);
@@ -153,12 +153,12 @@ export default function SalesPage({ isOwner }: { isOwner: boolean }) {
   const whole = (n: number) => (Number.isInteger(n) ? num(n) : n.toFixed(1));
 
   return (
-    <div className="space-y-5">
+    <div className={`space-y-5 transition-opacity duration-150 ${stale ? "opacity-75" : ""}`} aria-busy={stale}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         {header}
         <SyncDot at={data.lastSyncAt} ok={data.ok !== false} onRefresh={() => refresh({}).then(() => toast.success("Reading the sheets again")).catch((e) => toast.error(errorMessage(e)))} />
       </div>
-      <PeriodPicker value={periodKey} onChange={setPeriodKey} />
+      <PeriodPicker value={range} onChange={setRange} />
 
       {/* The pipeline: each step as wide as its count, with what it cost to get there */}
       <section className="card overflow-hidden">

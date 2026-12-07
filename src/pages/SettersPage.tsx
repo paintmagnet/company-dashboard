@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { AlertTriangle, CircleCheck, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
+import { useStableQuery } from "../lib/useStableQuery";
 import { Columns } from "../components/Columns";
 import { PeriodPicker, SyncDot } from "../components/PeriodPicker";
 import { errorMessage } from "../lib/pages";
-import { PERIODS, dayLabel, duration, num, share, shift, today as todayDate, ymd, type PeriodKey } from "../lib/period";
+import { preset, dayLabel, duration, num, share, shift, today as todayDate, ymd, type Range } from "../lib/period";
 
 type DayRow = { day: string; who: string; name: string; dials: number; connected: number; conversations: number; talkSeconds: number; inbound: number };
 type Disc = { key: string; name: string; business: string | null; day: string; outcome: "show" | "noshow" | "pending"; closed: boolean; setter: string };
@@ -20,13 +21,12 @@ const add = (rows: DayRow[]) => rows.reduce((t, r) => ({ dials: t.dials + r.dial
 const isWeekday = (d: string) => { const n = new Date(d + "T12:00:00").getDay(); return n >= 1 && n <= 5; };
 
 export default function SettersPage({ isOwner }: { isOwner: boolean }) {
-  const [periodKey, setPeriodKey] = useState<PeriodKey>("7d");
-  const period = PERIODS.find((p) => p.key === periodKey)!;
-  const from = period.from();
-  const to = period.to();
+  const [range, setRange] = useState<Range>(() => preset("7d"));
+  const from = range.from;
+  const to = range.to;
   const span = Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1;
-  const data = useQuery(api.calls.overview, { from: ymd(from), to: ymd(to) });
-  const before = useQuery(api.calls.overview, { from: ymd(shift(from, -span)), to: ymd(shift(from, -1)) });
+  const { data, stale } = useStableQuery(api.calls.overview, { from: ymd(from), to: ymd(to) });
+  const { data: before } = useStableQuery(api.calls.overview, { from: ymd(shift(from, -span)), to: ymd(shift(from, -1)) });
   const refresh = useMutation(api.calls.refresh);
 
   const header = (
@@ -99,13 +99,13 @@ export default function SettersPage({ isOwner }: { isOwner: boolean }) {
   const whole = (n: number) => (Number.isInteger(n) ? num(n) : n.toFixed(1));
 
   return (
-    <div className="space-y-5">
+    <div className={`space-y-5 transition-opacity duration-150 ${stale ? "opacity-75" : ""}`} aria-busy={stale}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         {header}
         <SyncDot at={data.lastSyncAt} ok={!data.error} onRefresh={() => refresh({}).then(() => toast.success("Reading the call log again")).catch((e) => toast.error(errorMessage(e)))} />
       </div>
       {problem}
-      <PeriodPicker value={periodKey} onChange={setPeriodKey} />
+      <PeriodPicker value={range} onChange={setRange} maxDays={62} />
 
       <section className="card overflow-hidden">
         <div className="grid gap-px bg-zinc-200/80 dark:bg-zinc-800 sm:grid-cols-2 lg:grid-cols-4">

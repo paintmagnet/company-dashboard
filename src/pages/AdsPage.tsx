@@ -25,18 +25,9 @@ type Account = {
 
 // ---------------------------------------------------------------- dates & formats
 
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const shift = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const today = () => shift(new Date(), 0);
-
-const RANGES = [
-  { key: "today", label: "Today", from: () => today(), to: () => today() },
-  { key: "yesterday", label: "Yesterday", from: () => shift(today(), -1), to: () => shift(today(), -1) },
-  { key: "7d", label: "Last 7 days", from: () => shift(today(), -6), to: () => today() },
-  { key: "14d", label: "Last 14 days", from: () => shift(today(), -13), to: () => today() },
-  { key: "30d", label: "Last 30 days", from: () => shift(today(), -29), to: () => today() },
-  { key: "month", label: "This month", from: () => new Date(today().getFullYear(), today().getMonth(), 1), to: () => today() },
-] as const;
+import { PeriodPicker } from "../components/PeriodPicker";
+import { preset, shift, today, ymd, type Range } from "../lib/period";
+import { useStableQuery } from "../lib/useStableQuery";
 
 const money = (n: number, currency: string, whole = false) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "narrowSymbol", maximumFractionDigits: whole || n >= 1000 ? 0 : 2 }).format(n);
@@ -86,15 +77,14 @@ function StatusPill({ status }: { status: string }) {
 // ---------------------------------------------------------------- page
 
 export default function AdsPage({ isOwner }: { isOwner: boolean }) {
-  const [rangeKey, setRangeKey] = useState<(typeof RANGES)[number]["key"]>("7d");
+  const [range, setRange] = useState<Range>(() => preset("7d"));
   const [only, setOnly] = useState<string | null>(null);
-  const range = RANGES.find((r) => r.key === rangeKey)!;
-  const from = range.from();
-  const to = range.to();
+  const from = range.from;
+  const to = range.to;
   const span = Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1;
 
-  const data = useQuery(api.ads.overview, { from: ymd(from), to: ymd(to) });
-  const before = useQuery(api.ads.overview, { from: ymd(shift(from, -span)), to: ymd(shift(from, -1)) });
+  const { data, stale } = useStableQuery(api.ads.overview, { from: ymd(from), to: ymd(to) });
+  const { data: before } = useStableQuery(api.ads.overview, { from: ymd(shift(from, -span)), to: ymd(shift(from, -1)) });
   const todayData = useQuery(api.ads.overview, { from: ymd(today()), to: ymd(today()) });
   const refresh = useMutation(api.ads.refresh);
 
@@ -187,7 +177,7 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className={`space-y-5 transition-opacity duration-150 ${stale ? "opacity-75" : ""}`} aria-busy={stale}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         {header}
         <div className="flex items-center gap-3 text-xs text-zinc-500">
@@ -210,13 +200,7 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
 
       {/* Filters: period, then which account */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div className="flex w-fit flex-wrap gap-1 rounded-2xl bg-[#f2f3f5] p-1 dark:bg-zinc-800">
-          {RANGES.map((r) => (
-            <button key={r.key} onClick={() => setRangeKey(r.key)} className={`rounded-lg px-3 py-1.5 text-sm ${rangeKey === r.key ? "border border-zinc-200 bg-white font-semibold text-zinc-900 shadow-[0_1px_2px_rgba(16,24,40,.06),0_4px_10px_-4px_rgba(16,24,40,.14)] dark:border-zinc-600 dark:bg-zinc-700 dark:text-white" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"}`}>
-              {r.label}
-            </button>
-          ))}
-        </div>
+        <PeriodPicker value={range} onChange={setRange} maxDays={62} />
         {spending.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5">
             <button onClick={() => setOnly(null)} aria-pressed={only === null} className="pill">{only === null && <Check size={14} strokeWidth={2.5} />}All accounts</button>
