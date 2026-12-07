@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "convex/react";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CircleCheck, Minus, RefreshCw, TrendingUp } from "lucide-react";
+import { AlertTriangle, Check, ArrowDownRight, ArrowUpRight, CircleCheck, Minus, RefreshCw, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
 import { Columns } from "../components/Columns";
@@ -219,10 +219,10 @@ export default function AdsPage({ isOwner }: { isOwner: boolean }) {
         </div>
         {spending.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <button onClick={() => setOnly(null)} className={`rounded-full border px-3 py-1 text-sm ${only === null ? "chip-on" : "border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400"}`}>All accounts</button>
+            <button onClick={() => setOnly(null)} aria-pressed={only === null} className="pill">{only === null && <Check size={14} strokeWidth={2.5} />}All accounts</button>
             {spending.map((a) => (
-              <button key={a.accountId} onClick={() => setOnly(only === a.accountId ? null : a.accountId)} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm ${only === a.accountId ? "chip-on" : "border-zinc-300 text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"}`}>
-                <span className={`h-2.5 w-2.5 rounded-full ${hueOf(a.accountId).dot}`} />{a.name}
+              <button key={a.accountId} onClick={() => setOnly(only === a.accountId ? null : a.accountId)} aria-pressed={only === a.accountId} className="pill">
+                {only === a.accountId ? <Check size={14} strokeWidth={2.5} /> : <span className={`h-2.5 w-2.5 rounded-full ${hueOf(a.accountId).dot}`} />}{a.name}
               </button>
             ))}
           </div>

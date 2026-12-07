@@ -9,6 +9,7 @@ import {
 import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
 import { errorMessage } from "../lib/pages";
+import { HiringInsights } from "../components/HiringInsights";
 
 type Note = { id: string; text: string; by: string | null; at: number };
 type Applicant = {
@@ -605,14 +606,33 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
       {sources.lastSyncOk === false && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">The sheets could not be read, so this list may be out of date. {sources.lastError}</div>}
       {failed.map((s) => <div key={s.sheetId} className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"><b>{s.role}</b> applications could not be read. {s.lastError}</div>)}
 
-      {/* Where you are: overview, the two shortcuts, then one tab per role */}
-      <nav className="flex flex-wrap gap-2">
-        {[{ key: "overview", label: "Overview", icon: LayoutGrid, n: all.length }, { key: "recent", label: "Recent", icon: Clock, n: all.filter((a) => (a.submittedAt ?? 0) >= weekAgo).length }, { key: "screen", label: "Qualification screen", icon: ListChecks, n: all.filter((a) => a.stage === "new").length }, { key: "best", label: "Best applicants (AI)", icon: Brain, n: all.filter((a) => (a.aiScore ?? 0) >= 8).length }].map((t) => (
-          <Chip key={t.key} active={view === t.key} onClick={() => { setView(t.key); setQ(""); }}><t.icon size={15} />{t.label}<span className="count">{t.n}</span></Chip>
-        ))}
-        <span className="mx-1 w-px self-stretch bg-zinc-200 dark:bg-zinc-800" />
-        {roles.map((r) => { const I = lookOf(r).icon; return <Chip key={r} active={view === r} onClick={() => { setView(r); setStage("new"); setQ(""); setShowCriteria(false); }}><I size={15} />{r}<span className="count">{all.filter((a) => a.role === r).length}</span></Chip>; })}
+      {/* Left: the views, then the roles, as a list (like the HR dashboard). Right: the chosen view. */}
+      <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <nav aria-label="Hiring views" className="lg:sticky lg:top-6 lg:self-start">
+        <div className="card p-2">
+          {[{ key: "overview", label: "Overview", icon: LayoutGrid, n: all.length }, { key: "recent", label: "Recent", icon: Clock, n: all.filter((a) => (a.submittedAt ?? 0) >= weekAgo).length }, { key: "screen", label: "Qualification screen", icon: ListChecks, n: all.filter((a) => a.stage === "new").length }, { key: "best", label: "Best applicants (AI)", icon: Brain, n: all.filter((a) => (a.aiScore ?? 0) >= 8).length }].map((t) => (
+            <button key={t.key} onClick={() => { setView(t.key); setQ(""); }} aria-current={view === t.key ? "page" : undefined}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${view === t.key ? "bg-zinc-100 font-semibold text-zinc-900 dark:bg-zinc-800 dark:text-white" : "font-medium text-slate-600 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-800/60"}`}>
+              <t.icon size={17} className="shrink-0 opacity-75" /><span className="flex-1 truncate">{t.label}</span><span className="text-xs tabular-nums text-slate-500">{t.n}</span>
+            </button>
+          ))}
+          <div className="mx-3 mb-1 mt-4 border-t border-zinc-100 pt-3 text-xs font-semibold text-slate-500 dark:border-zinc-800">Roles</div>
+          {roles.map((r) => {
+            const L = lookOf(r);
+            const n = all.filter((a) => a.role === r).length;
+            const fresh = all.filter((a) => a.role === r && a.stage === "new").length;
+            return (
+              <button key={r} onClick={() => { setView(r); setStage("new"); setQ(""); setShowCriteria(false); }} aria-current={view === r ? "page" : undefined}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${view === r ? "bg-zinc-100 font-semibold text-zinc-900 dark:bg-zinc-800 dark:text-white" : "font-medium text-slate-600 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-800/60"}`}>
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-white ${L.head}`}><L.icon size={15} /></span>
+                <span className="flex-1 truncate">{r}</span>
+                <span className="text-right text-xs tabular-nums"><span className="text-slate-700 dark:text-zinc-300">{n}</span>{fresh > 0 && <span className="block text-[10px] text-emerald-600">{fresh} new</span>}</span>
+              </button>
+            );
+          })}
+        </div>
       </nav>
+      <div className="min-w-0 space-y-5">
 
       {view === "overview" && (
         <>
@@ -687,6 +707,13 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
             {sheetOf(view) && <a className="btn" href={`https://docs.google.com/spreadsheets/d/${sheetOf(view)}`} target="_blank" rel="noreferrer">Open sheet <ExternalLink size={14} /></a>}
           </div>
 
+          {inRole.length > 0 && (
+            <details className="group" open>
+              <summary className="mb-3 flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-slate-600 dark:text-zinc-300"><ChevronDown size={16} className="transition group-open:rotate-0 -rotate-90" />Who is applying</summary>
+              <HiringInsights rows={inRole} />
+            </details>
+          )}
+
           {criteria.length > 0 && (
             <div className="card">
               <button className="flex w-full items-center gap-3 p-4 text-left font-semibold" aria-expanded={showCriteria} onClick={() => setShowCriteria(!showCriteria)}>
@@ -705,6 +732,9 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
           {cards(stage === "all" ? "No applicants match." : `Nobody is in “${stageOf(stage).label}” right now.`)}
         </>
       )}
+
+      </div>
+      </div>
 
       {open && <Drawer key={open.submissionId} a={open} look={lookOf(open.role)} onClose={() => setOpenId(null)} onInvite={() => setInviteId(open.submissionId)} />}
       {inviteId !== null && !settingsOpen && (() => { const who = all.find((x) => x.submissionId === inviteId); return who ? <InviteDialog a={who} isOwner={isOwner} onClose={() => setInviteId(null)} onSettings={() => setSettingsOpen(true)} /> : null; })()}

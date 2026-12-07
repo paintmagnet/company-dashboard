@@ -102,7 +102,7 @@ function parseSheet(sheetId: string, role: string, values: string[][]): Row[] {
       const a = clean(raw[i]);
       if (a === undefined) return;
       const m = h.match(/experience with the following (?:tools|skills)\s*>>\s*(.+)$/i);
-      if (m) skills.push({ label: m[1].trim(), level: a });
+      if (m) skills.push({ label: m[1].replace(/<[^>]*>/g, "").trim(), level: a });
       else answers.push({ q: h, a: a.slice(0, 4000) });
     });
     rows.push({
