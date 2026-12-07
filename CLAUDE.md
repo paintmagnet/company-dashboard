@@ -143,6 +143,11 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - `hiring.matchInterviews` (cron, 5 min) moves "Interview sent" applicants to
   "Interview booked" when their email shows up on a GHL Interview-calendar
   appointment.
+- Each applicant stores its tab (`sheetGid`) and row (`sheetRow`); `list`
+  returns `sheetUrl`, and "Sheet row" on the card and panel opens the sheet
+  with that row selected. Rows are re-read every sync, so the link follows them.
+- "Invite now" is offered from New / Backup too (skips Qualify); the invite
+  dialog still shows the email before sending.
 - Not built: "Submitted test task" filter.
 - With a Claude key, each new applicant gets a 1-10 fit score from the written
   answers (`claude-haiku-5-5`); the UI says Claude has not watched the video.
