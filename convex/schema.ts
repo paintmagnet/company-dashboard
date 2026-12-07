@@ -199,6 +199,8 @@ export default defineSchema({
   applicants: defineTable({
     submissionId: v.string(),
     sheetId: v.string(),
+    sheetGid: v.optional(v.number()), // the tab, for a link straight to the row
+    sheetRow: v.optional(v.number()), // 1-based row in that tab
     role: v.string(),
     submittedAt: v.optional(v.number()),
     name: v.string(),

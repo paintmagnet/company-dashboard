@@ -11,6 +11,8 @@ const CLAUDE_MODEL = "claude-haiku-5-5";
 type Row = {
   submissionId: string;
   sheetId: string;
+  sheetGid?: number;
+  sheetRow?: number;
   role: string;
   submittedAt?: number;
   name: string;
@@ -68,7 +70,7 @@ function parseDate(s: string | undefined): number | undefined {
 }
 
 /** Turns one application sheet (a Jotform export, one row per applicant) into applicant rows. */
-function parseSheet(sheetId: string, role: string, values: string[][]): Row[] {
+function parseSheet(sheetId: string, role: string, values: string[][], sheetGid?: number): Row[] {
   const header = (values[0] ?? []).map((h) => clean(h) ?? "");
   const col = (re: RegExp) => header.findIndex((h) => re.test(h));
   const at = {
@@ -90,7 +92,7 @@ function parseSheet(sheetId: string, role: string, values: string[][]): Row[] {
   };
   const used = new Set(Object.values(at).filter((i) => i >= 0));
   const rows: Row[] = [];
-  for (const raw of values.slice(1)) {
+  for (const [n, raw] of values.slice(1).entries()) {
     const get = (i: number) => (i >= 0 ? clean(raw[i]) : undefined);
     const name = [get(at.first), get(at.last)].filter(Boolean).join(" ").trim();
     const email = get(at.email)?.toLowerCase();
@@ -108,6 +110,8 @@ function parseSheet(sheetId: string, role: string, values: string[][]): Row[] {
     rows.push({
       submissionId: get(at.id) ?? `${sheetId}:${email ?? name}`,
       sheetId,
+      sheetGid,
+      sheetRow: n + 2,
       role,
       submittedAt: parseDate(get(at.date)) ?? parseDate(get(at.updated)),
       name: name || email || "Unnamed applicant",
@@ -183,12 +187,16 @@ export const run = internalAction({
       }
       for (const [sheetId, role] of sheets) {
         try {
-          const meta = await sheetsGet<{ sheets: Array<{ properties: { title: string } }> }>(token, `${sheetId}?fields=sheets.properties.title`);
-          const tab = meta.sheets.map((s) => s.properties.title).find((t) => !/test task/i.test(t));
-          if (tab === undefined) throw new Error("This spreadsheet has no applications tab.");
+          const meta = await sheetsGet<{ sheets: Array<{ properties: { title: string; sheetId: number } }> }>(
+            token,
+            `${sheetId}?fields=sheets.properties(title,sheetId)`,
+          );
+          const props = meta.sheets.map((s) => s.properties).find((p) => !/test task/i.test(p.title));
+          if (props === undefined) throw new Error("This spreadsheet has no applications tab.");
+          const tab = props.title;
           const range = encodeURIComponent(`'${tab.replace(/'/g, "''")}'!A1:BZ5000`);
           const { values } = await sheetsGet<{ values?: string[][] }>(token, `${sheetId}/values/${range}`);
-          const rows = parseSheet(sheetId, role, values ?? []);
+          const rows = parseSheet(sheetId, role, values ?? [], props.sheetId);
           for (let i = 0; i < Math.max(1, rows.length); i += 20) {
             await ctx.runMutation(internal.hiring.saveSheet, { sheetId, role, total: rows.length, rows: rows.slice(i, i + 20) });
           }

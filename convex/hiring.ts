@@ -33,6 +33,8 @@ export const DEFAULT_SHEETS: Array<{ sheetId: string; role: string }> = [
 const applicantRow = {
   submissionId: v.string(),
   sheetId: v.string(),
+  sheetGid: v.optional(v.number()),
+  sheetRow: v.optional(v.number()),
   role: v.string(),
   submittedAt: v.optional(v.number()),
   name: v.string(),
@@ -67,6 +69,9 @@ export const list = query({
         return {
           submissionId: a.submissionId,
           role: a.role,
+          sheetUrl:
+            `https://docs.google.com/spreadsheets/d/${a.sheetId}/edit` +
+            (a.sheetGid !== undefined ? `#gid=${a.sheetGid}${a.sheetRow !== undefined ? `&range=A${a.sheetRow}` : ""}` : ""),
           submittedAt: a.submittedAt ?? null,
           name: a.name,
           email: a.email ?? null,

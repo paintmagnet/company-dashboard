@@ -5,6 +5,7 @@ import {
   Brain, Briefcase, CalendarDays, ChevronDown, ChevronRight, CircleCheck, Clapperboard, ClipboardCheck, Clock, DollarSign, ExternalLink,
   Headset, LayoutGrid, ListChecks, Mail, Send, Settings2, SkipForward, MapPin, Monitor, Phone, Play, RefreshCw, Search, Sparkles, StickyNote, Target, TrendingUp, UserCog, Users, Wrench, X,
   type LucideIcon,
+  Sheet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
@@ -13,7 +14,7 @@ import { HiringInsights } from "../components/HiringInsights";
 
 type Note = { id: string; text: string; by: string | null; at: number };
 type Applicant = {
-  submissionId: string; role: string; submittedAt: number | null; name: string; email: string | null; phone: string | null;
+  submissionId: string; role: string; sheetUrl: string; submittedAt: number | null; name: string; email: string | null; phone: string | null;
   location: string | null; videoUrl: string | null; startWhen: string | null; heardFrom: string | null; earnsNow: string | null;
   wantsToEarn: string | null; worksEst: string | null; skills: Array<{ label: string; level: string }>; answers: Array<{ q: string; a: string }>;
   stage: string; rating: number | null; notes: Note[]; aiScore: number | null; aiReason: string | null;
@@ -285,6 +286,7 @@ function Card({ a, look, onOpen, onInvite }: { a: Applicant; look: RoleLook; onO
         </button>
       ) : <span className="flex-1 text-xs text-slate-500">No intro video</span>}
       <InviteLine a={a} />
+      <SheetLink a={a} />
       <StageActions a={a} onInvite={onInvite} />
     </div>
     </article>
@@ -299,6 +301,21 @@ function Section({ icon: Icon, tint, title, children }: { icon: LucideIcon; tint
       <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Icon size={16} className={tint} />{title}</h3>
       {children}
     </section>
+  );
+}
+
+/** Opens the applicant's own row in the Google Sheet, highlighted. */
+function SheetLink({ a }: { a: Applicant }) {
+  return (
+    <a
+      href={a.sheetUrl}
+      target="_blank"
+      rel="noreferrer"
+      title="Opens the spreadsheet on this applicant's row"
+      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+    >
+      <Sheet size={15} />Sheet row
+    </a>
   );
 }
 
@@ -330,6 +347,7 @@ function Drawer({ a, look, onClose, onInvite }: { a: Applicant; look: RoleLook; 
               <h2 className="text-xl font-semibold">{a.name}</h2>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${look.soft} ${look.ink}`}>{a.role}</span>
+                <SheetLink a={a} />
                 <label className="relative">
                   <span className="sr-only">Stage</span>
                   <select value={a.stage} onChange={(e) => update({ submissionId: a.submissionId, stage: e.target.value }).catch((err) => toast.error(errorMessage(err)))}
