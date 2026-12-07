@@ -88,6 +88,9 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   on a webhook poke, and from the Refresh button. The UI is live through
   Convex queries; sync errors are shown on the page, never hidden.
 - Calendar name decides the category (`categoryFor`).
+- Calendar look (owner, 2026-12-07): sales calls (Discovery violet, Follow-up
+  orange, `sales: true` in `CATS`) are solid chips; every other call is a white
+  chip with a coloured dot. Times always show minutes (14:00, not 14).
 
 ## Call briefs
 - After each agency sync, upcoming discovery and follow-up calls with no brief
