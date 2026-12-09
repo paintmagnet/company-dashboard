@@ -148,6 +148,14 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   with that row selected. Rows are re-read every sync, so the link follows them.
 - "Invite now" is offered from New / Backup too (skips Qualify); the invite
   dialog still shows the email before sending.
+- `list` merges repeat applications (same role + email, else last 10 phone
+  digits) via `mergeRepeats`: the copy furthest along (`PROGRESS`) is shown,
+  notes are combined, `applications` > 1 shows an "Applied 2x" tag. The raw
+  rows stay in `applicants`.
+- Invite email: subject "I want to hire you: quick interview"; Client Sales
+  Rep is called "Client Sales Rep / Appointment Setter" in the email
+  (`ROLE_TITLES`, in both convex/hiring.ts and HiringPage.tsx); WhatsApp
+  Business +1 (646) 964-3282 replaces "reply to this email".
 - Not built: "Submitted test task" filter.
 - With a Claude key, each new applicant gets a 1-10 fit score from the written
   answers (`claude-haiku-5-5`); the UI says Claude has not watched the video.
