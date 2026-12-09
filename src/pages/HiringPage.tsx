@@ -6,6 +6,7 @@ import {
   Headset, LayoutGrid, ListChecks, Mail, Send, Settings2, SkipForward, MapPin, Monitor, Phone, Play, RefreshCw, Search, Sparkles, StickyNote, Target, TrendingUp, UserCog, Users, Wrench, X,
   type LucideIcon,
   Sheet,
+  VideoOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
@@ -254,6 +255,7 @@ function Card({ a, look, onOpen, onInvite }: { a: Applicant; look: RoleLook; onO
             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${look.soft} ${look.ink}`}>{a.role}</span>
             {task !== null && <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><ClipboardCheck size={12} />Test task: {willingToTest(a) ? "yes" : task.slice(0, 24)}</span>}
             {a.aiScore !== null && <Score n={a.aiScore} />}
+            {a.videoUrl === null && <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950 dark:text-red-300"><VideoOff size={12} />No video</span>}
           </div>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500">
             {a.email && <span className="inline-flex items-center gap-1.5"><Mail size={13} />{a.email}</span>}
@@ -284,7 +286,11 @@ function Card({ a, look, onOpen, onInvite }: { a: Applicant; look: RoleLook; onO
         <button className="btn min-w-56 flex-1 justify-center py-2.5" aria-expanded={playing} onClick={() => setPlaying(!playing)}>
           <Play size={16} />{playing ? "Hide the video" : "Watch the video"}
         </button>
-      ) : <span className="flex-1 text-xs text-slate-500">No intro video</span>}
+      ) : (
+        <span className="inline-flex min-w-56 flex-1 items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-2.5 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+          <VideoOff size={16} />Video not submitted
+        </span>
+      )}
       <InviteLine a={a} />
       <SheetLink a={a} />
       <StageActions a={a} onInvite={onInvite} />
@@ -366,7 +372,7 @@ function Drawer({ a, look, onClose, onInvite }: { a: Applicant; look: RoleLook; 
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-200/70 dark:bg-zinc-800"><ClipboardCheck size={18} className="text-zinc-600 dark:text-zinc-300" /></div>
             <div className="min-w-0"><div className="font-semibold">Test task: {task === null ? "no answer" : willingToTest(a) ? "willing" : "see answer"}</div><div className="truncate text-sm text-zinc-500">{task ?? "No answer about a test task in this application."}</div></div>
           </div>
-          <div className="mt-3">{a.videoUrl ? <Video url={a.videoUrl} /> : <div className="rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-500 dark:border-zinc-700">No intro video link in the application.</div>}</div>
+          <div className="mt-3">{a.videoUrl ? <Video url={a.videoUrl} /> : <div className="rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-500 dark:border-zinc-700">Video not submitted. The application has no intro video link.</div>}</div>
           <div className="mt-5 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900">
             <div className="mb-2 text-xs font-medium text-slate-500">Next step</div>
             <StageActions a={a} onInvite={onInvite} />
@@ -476,7 +482,7 @@ function ScreenOne({ a, left, look, criteria, onSkip, onOpen }: { a: Applicant; 
 
       <div className="grid gap-6 border-t border-zinc-200/80 p-6 lg:grid-cols-2 dark:border-zinc-800">
         <div className="min-w-0 space-y-5">
-          {a.videoUrl ? <Video url={a.videoUrl} /> : <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-zinc-300 text-sm text-slate-500 dark:border-zinc-700">No intro video in this application</div>}
+          {a.videoUrl ? <Video url={a.videoUrl} /> : <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-zinc-300 text-sm text-slate-500 dark:border-zinc-700">Video not submitted</div>}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             {[["Earns now", money(a.earnsNow) ?? "–"], ["Wants in 6 months", money(a.wantsToEarn) ?? "–"], ["Can start", a.startWhen ?? "–"], ["US Eastern hours", a.worksEst ?? "–"], ["Test task", task === null ? "no answer" : willingToTest(a) ? "willing" : task], ["Found us on", a.heardFrom ?? "–"]].map(([k, v]) => (
               <div key={k}><dt className="text-xs text-slate-500">{k}</dt><dd className="font-semibold">{v}</dd></div>

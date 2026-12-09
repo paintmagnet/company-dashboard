@@ -51,6 +51,13 @@ const applicantRow = {
   answers: v.array(v.object({ q: v.string(), a: v.string() })),
 };
 
+/** The intro-video answer only counts when it is an actual link ("N/A", "will send later" etc. do not). */
+function videoLink(raw: string | undefined): string | null {
+  const t = (raw ?? "").trim().split(/\s+/).find((w) => /^(https?:\/\/|www\.)/i.test(w) || /^[a-z0-9-]+(\.[a-z0-9-]+)+\/\S+/i.test(w));
+  if (t === undefined) return null;
+  return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+}
+
 // ---------------------------------------------------------------- the Hiring page
 
 export const list = query({
@@ -77,7 +84,7 @@ export const list = query({
           email: a.email ?? null,
           phone: a.phone ?? null,
           location: a.location ?? null,
-          videoUrl: a.videoUrl ?? null,
+          videoUrl: videoLink(a.videoUrl),
           startWhen: a.startWhen ?? null,
           heardFrom: a.heardFrom ?? null,
           earnsNow: a.earnsNow ?? null,
