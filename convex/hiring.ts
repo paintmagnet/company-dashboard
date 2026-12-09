@@ -61,6 +61,34 @@ function videoLink(raw: string | undefined): string | null {
 /** Stages that need an intro video first. */
 const NEEDS_VIDEO = ["qualified", "interview_sent", "interview_booked", "hired"];
 
+/** How far along a stage is, so a repeat application shows the copy the team got furthest with. */
+const PROGRESS: Record<string, number> = { new: 0, rejected: 1, backup: 2, qualified: 3, contacted: 4, interview_sent: 5, interview_booked: 6, fired: 7, hired: 8 };
+
+/**
+ * People who applied more than once (same role and same email, or phone when there is no email) are shown
+ * once: the copy that got furthest in the pipeline, else the newest, with every note and a count of applications.
+ */
+function mergeRepeats<T extends { role: string; email: string | null; phone: string | null; stage: string; submittedAt: number | null; notes: unknown[] }>(
+  rows: T[],
+): Array<T & { applications: number }> {
+  const groups = new Map<string, T[]>();
+  const out: Array<T & { applications: number }> = [];
+  for (const r of rows) {
+    const who = r.email?.trim().toLowerCase() || (r.phone ?? "").replace(/\D/g, "").slice(-10);
+    if (!who) {
+      out.push({ ...r, applications: 1 });
+      continue;
+    }
+    const key = `${r.role}|${who}`;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  for (const g of groups.values()) {
+    const best = [...g].sort((x, y) => (PROGRESS[y.stage] ?? 0) - (PROGRESS[x.stage] ?? 0) || (y.submittedAt ?? 0) - (x.submittedAt ?? 0))[0];
+    out.push({ ...best, notes: g.flatMap((x) => x.notes), applications: g.length });
+  }
+  return out.sort((x, y) => (y.submittedAt ?? 0) - (x.submittedAt ?? 0));
+}
+
 // ---------------------------------------------------------------- the Hiring page
 
 export const list = query({
@@ -73,7 +101,7 @@ export const list = query({
     for (const n of await ctx.db.query("applicantNotes").collect()) {
       notes.set(n.submissionId, [...(notes.get(n.submissionId) ?? []), { id: n._id, text: n.text, by: n.by ?? null, at: n.at }]);
     }
-    return applicants
+    const rows = applicants
       .map((a) => {
         const r = reviews.get(a.submissionId);
         return {
@@ -107,6 +135,7 @@ export const list = query({
         };
       })
       .sort((x, y) => (y.submittedAt ?? 0) - (x.submittedAt ?? 0));
+    return mergeRepeats(rows);
   },
 });
 

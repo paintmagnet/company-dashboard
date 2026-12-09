@@ -15,7 +15,7 @@ import { HiringInsights } from "../components/HiringInsights";
 
 type Note = { id: string; text: string; by: string | null; at: number };
 type Applicant = {
-  submissionId: string; role: string; sheetUrl: string; submittedAt: number | null; name: string; email: string | null; phone: string | null;
+  submissionId: string; role: string; sheetUrl: string; applications: number; submittedAt: number | null; name: string; email: string | null; phone: string | null;
   location: string | null; videoUrl: string | null; startWhen: string | null; heardFrom: string | null; earnsNow: string | null;
   wantsToEarn: string | null; worksEst: string | null; skills: Array<{ label: string; level: string }>; answers: Array<{ q: string; a: string }>;
   stage: string; rating: number | null; notes: Note[]; aiScore: number | null; aiReason: string | null;
@@ -273,6 +273,7 @@ function Card({ a, look, onOpen, onInvite }: { a: Applicant; look: RoleLook; onO
             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${look.soft} ${look.ink}`}>{a.role}</span>
             {task !== null && <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><ClipboardCheck size={12} />Test task: {willingToTest(a) ? "yes" : task.slice(0, 24)}</span>}
             {a.aiScore !== null && <Score n={a.aiScore} />}
+            {a.applications > 1 && <span title="Applied more than once; shown as one applicant" className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">Applied {a.applications}×</span>}
             {a.videoUrl === null && <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950 dark:text-red-300"><VideoOff size={12} />No video</span>}
           </div>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500">
