@@ -120,6 +120,32 @@ function useNow(everyMs: number) {
   return now;
 }
 
+/** One call as a slim row: time, a colour bar for its kind, who, and what kind. Used in lists. */
+function CallRow({ a, cat, showClient, onOpen }: { a: Appt; cat: Cat | undefined; showClient: boolean; onOpen: () => void }) {
+  const off = a.status === "cancelled" || a.status === "invalid";
+  const st = STATUS[a.status];
+  const sub = [showClient ? a.locationName : null, a.company, [a.city, a.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+  return (
+    <button onClick={onOpen} className={`group flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/60 ${off ? "opacity-50" : ""}`}>
+      <span className="w-16 shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-zinc-700 dark:text-zinc-200">{time(a.startTime)}</span>
+      <span className={`h-9 w-1 shrink-0 rounded-full ${cat?.dot ?? "bg-zinc-300"}`} />
+      <span className="min-w-0 flex-1">
+        <span className={`flex items-center gap-1.5 truncate text-sm font-medium ${off ? "line-through" : ""}`}>
+          <span className="truncate">{a.contactName ?? a.title}</span>
+          {a.brief?.status === "ready" && <FileText size={13} className="shrink-0 text-zinc-400" aria-label="Brief ready" />}
+        </span>
+        <span className="block truncate text-xs text-zinc-500">{[cat?.label, sub].filter(Boolean).join(" · ")}</span>
+      </span>
+      {a.status !== "confirmed" && st ? (
+        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${st.cls}`}>{st.label}</span>
+      ) : cat?.sales ? (
+        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${cat.pill}`}>Sales call</span>
+      ) : null}
+      <ChevronRight size={15} className="shrink-0 text-zinc-300 group-hover:text-zinc-500" />
+    </button>
+  );
+}
+
 function Card({ a, cat, showClient, onOpen }: { a: Appt; cat: Cat | undefined; showClient: boolean; onOpen: () => void }) {
   const off = a.status === "cancelled" || a.status === "invalid";
   const st = STATUS[a.status];
@@ -583,8 +609,8 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
           {Array.from(new Set(visible.map((a) => startOfDay(new Date(a.startTime)).getTime()))).map((t) => (
             <div key={t}>
               <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">{dayLabel(new Date(t))}</div>
-              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                {byDay(new Date(t)).map((a) => <Card key={a._id} a={a} cat={catOf(a)} showClient={kind === "client"} onOpen={() => setOpen(a)} />)}
+              <div className="card divide-y divide-zinc-100 overflow-hidden dark:divide-zinc-800">
+                {byDay(new Date(t)).map((a) => <CallRow key={a._id} a={a} cat={catOf(a)} showClient={kind === "client"} onOpen={() => setOpen(a)} />)}
               </div>
             </div>
           ))}
@@ -594,14 +620,23 @@ export default function CalendarPage({ kind, isOwner }: { kind: Kind; isOwner: b
       <p className="text-xs text-zinc-400">Times are shown in your time zone ({TZ}).</p>
       {dayOpen && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/30 p-4" onClick={() => setDayOpen(null)}>
-          <div className="card max-h-[80vh] w-full max-w-sm overflow-y-auto p-4" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold">{dayOpen.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</h3>
-              <button className="btn !border-0 !p-1.5" onClick={() => setDayOpen(null)} aria-label="Close"><X size={16} /></button>
-            </div>
-            <div className="space-y-2">
+          <div className="card flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            {(() => {
+              const items = byDay(dayOpen);
+              const sales = items.filter((a) => catOf(a)?.sales).length;
+              return (
+                <div className="flex items-start justify-between border-b border-zinc-100 px-4 py-3 dark:border-zinc-800">
+                  <div>
+                    <h3 className="text-base font-semibold">{dayOpen.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</h3>
+                    <p className="text-xs text-zinc-500">{items.length} {items.length === 1 ? "call" : "calls"}{sales > 0 ? `, ${sales} of them sales ${sales === 1 ? "call" : "calls"}` : ""}</p>
+                  </div>
+                  <button className="btn !border-0 !p-1.5" onClick={() => setDayOpen(null)} aria-label="Close"><X size={16} /></button>
+                </div>
+              );
+            })()}
+            <div className="divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
               {byDay(dayOpen).map((a) => (
-                <Card key={a._id} a={a} cat={catOf(a)} showClient={kind === "client"} onOpen={() => { setDayOpen(null); setOpen(a); }} />
+                <CallRow key={a._id} a={a} cat={catOf(a)} showClient={kind === "client"} onOpen={() => { setDayOpen(null); setOpen(a); }} />
               ))}
             </div>
           </div>
