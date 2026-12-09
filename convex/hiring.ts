@@ -174,6 +174,9 @@ export const update = mutation({
 
 // ---------------------------------------------------------------- interview invite
 
+const WHATSAPP = "+1 (646) 964-3282";
+const OLD_LINE = "If none of the times fit, just reply to this email.";
+
 export type InviteSettings = { subject: string; body: string; link: string; links: Record<string, string> };
 const DEFAULT_INVITE: InviteSettings = {
   subject: "Interview for the {role} role at Paint Magnet",
@@ -185,7 +188,7 @@ const DEFAULT_INVITE: InviteSettings = {
     "Please pick a time that works for you here:",
     "{link}",
     "",
-    "If none of the times fit, just reply to this email.",
+    `If you have any questions, message us on WhatsApp: ${WHATSAPP}`,
     "",
     "Emanuel Wetter",
     "Paint Magnet",
@@ -197,7 +200,10 @@ const DEFAULT_INVITE: InviteSettings = {
 
 async function inviteConfig(ctx: QueryCtx): Promise<InviteSettings> {
   const row = await ctx.db.query("settings").withIndex("by_key", (q) => q.eq("key", "invite")).unique();
-  return row === null ? DEFAULT_INVITE : { ...DEFAULT_INVITE, ...(JSON.parse(row.value) as Partial<InviteSettings>) };
+  if (row === null) return DEFAULT_INVITE;
+  const saved = { ...DEFAULT_INVITE, ...(JSON.parse(row.value) as Partial<InviteSettings>) };
+  // Owner asked (2026-12-09) to swap the "reply to this email" line for the WhatsApp Business number.
+  return { ...saved, body: saved.body.replace(OLD_LINE, `If you have any questions, message us on WhatsApp: ${WHATSAPP}`) };
 }
 
 const fill = (text: string, a: { name: string; role: string }, link: string) =>
