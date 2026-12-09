@@ -175,11 +175,12 @@ export const update = mutation({
 // ---------------------------------------------------------------- interview invite
 
 const WHATSAPP = "+1 (646) 964-3282";
+const OLD_SUBJECT = "Interview for the {role} role at Paint Magnet";
 const OLD_LINE = "If none of the times fit, just reply to this email.";
 
 export type InviteSettings = { subject: string; body: string; link: string; links: Record<string, string> };
 const DEFAULT_INVITE: InviteSettings = {
-  subject: "Interview for the {role} role at Paint Magnet",
+  subject: "I want to hire you: quick interview",
   body: [
     "Hi {first_name},",
     "",
@@ -203,6 +204,8 @@ async function inviteConfig(ctx: QueryCtx): Promise<InviteSettings> {
   if (row === null) return DEFAULT_INVITE;
   const saved = { ...DEFAULT_INVITE, ...(JSON.parse(row.value) as Partial<InviteSettings>) };
   // Owner asked (2026-12-09) to swap the "reply to this email" line for the WhatsApp Business number.
+  // and (same day) for a short "I want to hire you" subject.
+  if (saved.subject === OLD_SUBJECT) saved.subject = DEFAULT_INVITE.subject;
   return { ...saved, body: saved.body.replace(OLD_LINE, `If you have any questions, message us on WhatsApp: ${WHATSAPP}`) };
 }
 
