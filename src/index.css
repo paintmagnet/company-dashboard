@@ -106,6 +106,8 @@ button:active:not(:disabled) { transform: scale(0.98); }
 .accent-bar { box-shadow: none; width: 4px; }
 .pill[aria-pressed="true"], .pill.on { border-color: #b9bfc9; box-shadow: 0 1px 2px rgba(16, 24, 40, .08); }
 .dark .pill[aria-pressed="true"], .dark .pill.on { border-color: #6b6b73; }
+.dark .pill-tint { background: color-mix(in srgb, var(--tint) 14%, #27272a) !important; }
+.dark .pill-tint[aria-pressed="true"] { background: #3a3a40 !important; }
 
 @layer components {
   .card { border-radius: 16px; border: 1px solid var(--h-ring); background: var(--surface); box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }

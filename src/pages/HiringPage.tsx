@@ -35,6 +35,11 @@ const STAGES = [
   { key: "rejected", label: "Rejected", dot: "bg-red-500", pill: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-600" },
   { key: "backup", label: "Backup", dot: "bg-slate-500", pill: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200" },
 ] as const;
+// A light wash of each stage's colour for its tab (the dots above use the same hues).
+const STAGE_TINT: Record<string, string> = {
+  new: "#71717a", qualified: "#10b981", contacted: "#f59e0b", interview_sent: "#0ea5e9", interview_booked: "#8b5cf6",
+  hired: "#16a34a", fired: "#ea580c", rejected: "#ef4444", backup: "#64748b",
+};
 const STAGE_ICONS: Record<string, LucideIcon> = { new: Sparkles, qualified: CircleCheck, contacted: Mail, interview_sent: Send, interview_booked: CalendarDays, hired: CircleCheck, fired: X, rejected: X, backup: StickyNote };
 const stageOf = (key: string) => STAGES.find((s) => s.key === key) ?? STAGES[0];
 // The stages a role card lists; the rest are one click away on the role's own page.
@@ -235,9 +240,15 @@ function Score({ n }: { n: number }) {
   return <span title="Claude's read of the written answers, 1 to 10. It has not watched the video." className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${tone}`}><Brain size={12} />{n}/10</span>;
 }
 
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+function Chip({ active, onClick, children, tint }: { active: boolean; onClick: () => void; children: React.ReactNode; tint?: string }) {
+  const style = tint === undefined ? undefined : ({
+    background: active ? "#ffffff" : `color-mix(in srgb, ${tint} 9%, #f6f7f9)`,
+    borderColor: active ? `color-mix(in srgb, ${tint} 55%, #ffffff)` : `color-mix(in srgb, ${tint} 18%, transparent)`,
+    boxShadow: active ? `0 0 0 3px color-mix(in srgb, ${tint} 14%, transparent)` : undefined,
+    "--tint": tint,
+  } as React.CSSProperties);
   return (
-    <button onClick={onClick} aria-pressed={active} className="pill">
+    <button onClick={onClick} aria-pressed={active} className={`pill ${tint ? "pill-tint" : ""}`} style={style}>
       {children}
     </button>
   );
@@ -760,7 +771,7 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
 
           <div className="flex flex-wrap gap-2">
             <Chip active={stage === "all"} onClick={() => setStage("all")}><Users size={14} />All<span className="count">{inRole.length}</span></Chip>
-            {STAGES.map((s) => <Chip key={s.key} active={stage === s.key} onClick={() => setStage(s.key)}>{(() => { const I = STAGE_ICONS[s.key] ?? Users; return <I size={15} className="opacity-70" />; })()}{s.label}<span className="count">{count(inRole, s.key)}</span></Chip>)}
+            {STAGES.map((s) => <Chip key={s.key} tint={STAGE_TINT[s.key]} active={stage === s.key} onClick={() => setStage(s.key)}>{(() => { const I = STAGE_ICONS[s.key] ?? Users; return <I size={15} style={{ color: STAGE_TINT[s.key] }} />; })()}{s.label}<span className="count">{count(inRole, s.key)}</span></Chip>)}
           </div>
           {search("Search by name, email or location…")}
           {filters}
