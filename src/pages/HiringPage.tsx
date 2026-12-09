@@ -102,7 +102,7 @@ function StageActions({ a, onInvite }: { a: Applicant; onInvite: () => void }) {
   const reject = <button key="r" className="btn text-red-600 dark:text-red-400" onClick={() => move("rejected", `${a.name} rejected`)}><X size={15} />Reject</button>;
   if (a.videoUrl === null && ["new", "contacted", "backup"].includes(a.stage)) {
     // No intro video: it can't move forward, only be parked or rejected.
-    return <div className="flex flex-wrap items-center gap-2">{a.stage === "backup" ? reject : [backup, reject]}</div>;
+    return <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">{a.stage === "backup" ? reject : [backup, reject]}</div>;
   }
   const steps: Record<string, React.ReactNode[]> = {
     new: [invite("Invite now", false), qualify, backup, reject],
@@ -115,7 +115,7 @@ function StageActions({ a, onInvite }: { a: Applicant; onInvite: () => void }) {
     fired: [<button key="n" className="btn" onClick={() => move("new", "Moved back to New")}>Move back to New</button>],
     rejected: [<button key="n" className="btn" onClick={() => move("new", "Moved back to New")}>Move back to New</button>],
   };
-  return <div className="flex flex-wrap items-center gap-2">{steps[a.stage] ?? steps.new}</div>;
+  return <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">{steps[a.stage] ?? steps.new}</div>;
 }
 
 // How a role is named in the invite email (same map as ROLE_TITLES in convex/hiring.ts).
@@ -252,9 +252,9 @@ function ComposeForm({ a, mode, from, gmailError, isOwner, onSettings, onClose, 
 }
 
 /** Opens a one-off email to the applicant. */
-function EmailButton({ a, onEmail }: { a: Applicant; onEmail: () => void }) {
+function EmailButton({ a, onEmail, compact = false }: { a: Applicant; onEmail: () => void; compact?: boolean }) {
   if (!a.email) return null;
-  return <button className="btn" onClick={onEmail} title="Send this applicant a custom email"><Mail size={15} />Email</button>;
+  return <button className="btn shrink-0" onClick={onEmail} title="Send this applicant a custom email" aria-label="Email"><Mail size={15} /><span className={compact ? "hidden 2xl:inline" : ""}>Email</span></button>;
 }
 
 function InviteSettings({ roles, onClose }: { roles: string[]; onClose: () => void }) {
@@ -356,19 +356,19 @@ function Card({ a, look, onOpen, onInvite, onEmail }: { a: Applicant; look: Role
       </div>
     </button>
     {playing && a.videoUrl && <div className="px-5 pb-4"><Video url={a.videoUrl} /></div>}
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">
+    <div className="flex flex-nowrap items-center gap-2 border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">
       {a.videoUrl ? (
-        <button className="btn min-w-56 flex-1 justify-center py-2.5" aria-expanded={playing} onClick={() => setPlaying(!playing)}>
+        <button className="btn min-w-36 flex-1 justify-center whitespace-nowrap py-2.5" aria-expanded={playing} onClick={() => setPlaying(!playing)}>
           <Play size={16} />{playing ? "Hide the video" : "Watch the video"}
         </button>
       ) : (
-        <span className="inline-flex min-w-56 flex-1 items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-2.5 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+        <span className="inline-flex min-w-36 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-red-200 bg-red-50 py-2.5 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
           <VideoOff size={16} />Video not submitted
         </span>
       )}
       <InviteLine a={a} />
-      <SheetLink a={a} />
-      <EmailButton a={a} onEmail={onEmail} />
+      <SheetLink a={a} compact />
+      <EmailButton a={a} onEmail={onEmail} compact />
       <StageActions a={a} onInvite={onInvite} />
     </div>
     </article>
@@ -387,16 +387,16 @@ function Section({ icon: Icon, tint, title, children }: { icon: LucideIcon; tint
 }
 
 /** Opens the applicant's own row in the Google Sheet, highlighted. */
-function SheetLink({ a }: { a: Applicant }) {
+function SheetLink({ a, compact = false }: { a: Applicant; compact?: boolean }) {
   return (
     <a
       href={a.sheetUrl}
       target="_blank"
       rel="noreferrer"
       title="Opens the spreadsheet on this applicant's row"
-      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+      className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
     >
-      <Sheet size={15} />Sheet row
+      <Sheet size={15} /><span className={compact ? "hidden 2xl:inline" : ""}>Sheet row</span>
     </a>
   );
 }
