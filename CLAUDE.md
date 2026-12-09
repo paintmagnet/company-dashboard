@@ -92,6 +92,13 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   orange, `sales: true` in `CATS`) are solid chips; every other call is a white
   chip with a coloured dot. Times always show minutes (14:00, not 14).
 
+- Interviews show on the Agency calendar by default. Clicking one opens
+  "Interview prep" (`hiring.forInterview`, matched by email, else phone; only
+  for users who can see Hiring): intro video (`src/components/IntroVideo.tsx`,
+  shared with Hiring), pay, location, start, EST, strong/no-experience tools,
+  Claude's score and read, their experience and goal answers, team notes, and
+  a Sheet row link.
+
 ## Call briefs
 - After each agency sync, upcoming discovery and follow-up calls with no brief
   are queued (`briefs.enqueue`). `briefAction.generate` (Node runtime) finds the

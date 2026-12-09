@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "convex/react";
 import { ChevronLeft, ChevronRight, ExternalLink, FileText, Mail, MapPin, Phone, RefreshCw, Video, X } from "lucide-react";
 import { toast } from "sonner";
+import { IntroVideo } from "../components/IntroVideo";
 import { api } from "../../convex/_generated/api";
 import { errorMessage } from "../lib/pages";
 
@@ -69,7 +70,7 @@ const CATS: Record<Kind, Cat[]> = {
     { pill: PILL.salesViolet, key: "discovery", label: "Discovery", dot: "bg-violet-600", chip: "border-l-violet-600", on: true, sales: true },
     { pill: PILL.salesOrange, key: "followup", label: "Follow-up", dot: "bg-orange-500", chip: "border-l-orange-500", on: true, sales: true },
     { pill: PILL.plain, key: "intro", label: "Intro call", dot: "bg-sky-500", chip: "border-l-zinc-300", on: true },
-    { pill: PILL.plain, key: "interview", label: "Interviews", dot: "bg-emerald-500", chip: "border-l-zinc-300", on: false },
+    { pill: PILL.plain, key: "interview", label: "Interviews", dot: "bg-emerald-500", chip: "border-l-zinc-300", on: true },
     { pill: PILL.plain, key: "onboarding", label: "Onboarding", dot: "bg-amber-500", chip: "border-l-zinc-300", on: false },
     { pill: PILL.plain, key: "callback", label: "Call backs", dot: "bg-zinc-400", chip: "border-l-zinc-300", on: false },
     { pill: PILL.plain, key: "other", label: "Other", dot: "bg-zinc-400", chip: "border-l-zinc-400", on: false },
@@ -162,6 +163,61 @@ const BRIEF_BLOCKS = [
   { key: "objections", label: "Objections that may come up", cls: "border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/50" },
   { key: "talkingPoints", label: "Points to touch on", cls: "border-violet-300 bg-violet-50 dark:border-violet-800 dark:bg-violet-950/50" },
 ] as const;
+
+/** For an interview booking: who the applicant is, their intro video and the quick facts to prep with. */
+function InterviewPrep({ a }: { a: Appt }) {
+  const res = useQuery(api.hiring.forInterview, { email: a.email ?? undefined, phone: a.phone ?? undefined });
+  if (res === undefined) return <p className="mt-5 text-sm text-zinc-500">Looking up the application…</p>;
+  if (!res.access) return null;
+  const p = res.applicant;
+  if (p === null) {
+    return (
+      <section className="mt-5 rounded-lg border border-dashed border-zinc-300 p-3 text-sm text-zinc-500 dark:border-zinc-700">
+        No application found with this email or phone. They may have booked with a different email than they applied with.
+      </section>
+    );
+  }
+  const ans = (re: RegExp) => p.answers.find((x) => re.test(x.q))?.a ?? null;
+  const background = ans(/experience|industr|background|tell us about/i);
+  const goal = ans(/goal|motivat|why do you want|why are you/i);
+  const strong = p.skills.filter((s) => /very|expert|advanced|highly|proficient/i.test(s.level)).map((s) => s.label);
+  const weak = p.skills.filter((s) => /^\s*(no|none|never)\b|no experience/i.test(s.level)).map((s) => s.label);
+  const usd = (x: string | null) => (x === null ? "?" : /^[\d.,\s]+$/.test(x) ? `$${x.trim()}` : x);
+  const facts: Array<[string, string]> = [
+    ["Pay", `earns ${usd(p.earnsNow)} now, wants ${usd(p.wantsToEarn)} in 6 months`],
+    ["From", p.location ?? "?"],
+    ["Can start", p.startWhen ?? "?"],
+    ["US Eastern hours", p.worksEst ?? "?"],
+    ...(strong.length > 0 ? [["Strong with", strong.join(", ")] as [string, string]] : []),
+    ...(weak.length > 0 ? [["No experience with", weak.join(", ")] as [string, string]] : []),
+  ];
+  return (
+    <section className="mt-5 space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold"><FileText size={15} /> Interview prep</h3>
+        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{p.role}</span>
+        {p.aiScore !== null && <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-semibold tabular-nums dark:bg-zinc-800">Claude {p.aiScore}/10</span>}
+        {p.applications > 1 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">Applied {p.applications}×</span>}
+        <a href={p.sheetUrl} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-zinc-600 hover:underline dark:text-zinc-300"><ExternalLink size={12} />Sheet row</a>
+      </div>
+      {p.videoUrl ? <IntroVideo url={p.videoUrl} /> : <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">Video not submitted</p>}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        {facts.map(([k, val]) => (
+          <Fragment key={k}><dt className="text-zinc-500">{k}</dt><dd>{val}</dd></Fragment>
+        ))}
+      </dl>
+      {p.aiReason && <p className="rounded-lg bg-zinc-50 p-3 text-sm dark:bg-zinc-900"><span className="font-medium">Claude's read: </span>{p.aiReason}</p>}
+      {background && <div><div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Their experience</div><p className="mt-1 whitespace-pre-line text-sm">{background}</p></div>}
+      {goal && <div><div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">What they want</div><p className="mt-1 text-sm">{goal}</p></div>}
+      {p.notes.length > 0 && (
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Team notes</div>
+          <ul className="mt-1 space-y-1 text-sm">{p.notes.map((n) => <li key={`${n.at}${n.text}`}>{n.text}{n.by ? <span className="text-zinc-500"> · {n.by}</span> : null}</li>)}</ul>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function BriefPanel({ a }: { a: Appt }) {
   const regenerate = useMutation(api.briefs.regenerate);
@@ -271,6 +327,7 @@ function Details({ a, cat, onClose }: { a: Appt; cat: Cat | undefined; onClose: 
         </div>
 
         {(a.category === "discovery" || a.category === "followup") && <BriefPanel a={a} />}
+        {a.category === "interview" && <InterviewPrep a={a} />}
 
         <dl className="mt-4 divide-y divide-zinc-100 dark:divide-zinc-800">
           {a.email && <Row label="Email">{a.email}</Row>}

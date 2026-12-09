@@ -89,6 +89,61 @@ function mergeRepeats<T extends { role: string; email: string | null; phone: str
   return out.sort((x, y) => (y.submittedAt ?? 0) - (x.submittedAt ?? 0));
 }
 
+/**
+ * Who is behind an Interview-calendar booking: the applicant with that email (else phone), with what an
+ * interviewer needs to prep. Only for people who can see Hiring; others get { access: false }.
+ */
+export const forInterview = query({
+  args: { email: v.optional(v.string()), phone: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const me = await requirePage(ctx, "agency-calendar");
+    if (me.role !== "owner" && !me.pages.includes("hiring")) return { access: false as const, applicant: null };
+    const email = args.email?.trim().toLowerCase() ?? "";
+    const phone = (args.phone ?? "").replace(/\D/g, "").slice(-10);
+    if (email === "" && phone.length < 7) return { access: true as const, applicant: null };
+    const all = await ctx.db.query("applicants").collect();
+    const byEmail = email === "" ? [] : all.filter((a) => a.email?.trim().toLowerCase() === email);
+    const hits = byEmail.length > 0 ? byEmail : phone.length >= 7 ? all.filter((a) => (a.phone ?? "").replace(/\D/g, "").slice(-10) === phone) : [];
+    if (hits.length === 0) return { access: true as const, applicant: null };
+    const withReview = await Promise.all(hits.map(async (a) => ({ a, r: await review(ctx, a.submissionId) })));
+    const stageOf = (r: Doc<"applicantReviews"> | null) => OLD_STAGES[r?.stage ?? ""] ?? r?.stage ?? "new";
+    const best = withReview.sort((x, y) => (PROGRESS[stageOf(y.r)] ?? 0) - (PROGRESS[stageOf(x.r)] ?? 0) || (y.a.submittedAt ?? 0) - (x.a.submittedAt ?? 0))[0];
+    const notes = [];
+    for (const h of hits) {
+      for (const n of await ctx.db.query("applicantNotes").withIndex("by_submissionId", (q) => q.eq("submissionId", h.submissionId)).collect()) {
+        notes.push({ text: n.text, by: n.by ?? null, at: n.at });
+      }
+    }
+    const { a, r } = best;
+    if (r?.notes) notes.push({ text: r.notes, by: r.updatedBy ?? null, at: r.updatedAt });
+    return {
+      access: true as const,
+      applicant: {
+        submissionId: a.submissionId,
+        name: a.name,
+        role: a.role,
+        stage: stageOf(r),
+        applications: hits.length,
+        submittedAt: a.submittedAt ?? null,
+        location: a.location ?? null,
+        earnsNow: a.earnsNow ?? null,
+        wantsToEarn: a.wantsToEarn ?? null,
+        startWhen: a.startWhen ?? null,
+        worksEst: a.worksEst ?? null,
+        videoUrl: videoLink(a.videoUrl),
+        skills: a.skills,
+        answers: a.answers,
+        aiScore: r?.aiScore ?? null,
+        aiReason: r?.aiReason ?? null,
+        notes: notes.sort((x, y) => y.at - x.at),
+        sheetUrl:
+          `https://docs.google.com/spreadsheets/d/${a.sheetId}/edit` +
+          (a.sheetGid !== undefined ? `#gid=${a.sheetGid}${a.sheetRow !== undefined ? `&range=A${a.sheetRow}` : ""}` : ""),
+      },
+    };
+  },
+});
+
 // ---------------------------------------------------------------- the Hiring page
 
 export const list = query({
