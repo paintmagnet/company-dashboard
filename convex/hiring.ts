@@ -221,7 +221,7 @@ const DEFAULT_INVITE: InviteSettings = {
     `If you have any questions, message us on WhatsApp: ${WHATSAPP}`,
     "",
     "Emanuel Wetter",
-    "Paint Magnet",
+    "Founder & CEO, Paint Magnet",
   ].join("\n"),
   // The Paint Magnet GHL "Interview" calendar, so bookings come back through the GHL sync.
   link: "https://api.leadconnectorhq.com/widget/booking/tGUCkbOetGZtzQlfO47G",
@@ -235,6 +235,7 @@ async function inviteConfig(ctx: QueryCtx): Promise<InviteSettings> {
   // Owner asked (2026-12-09) to swap the "reply to this email" line for the WhatsApp Business number.
   // and (same day) for a short "I want to hire you" subject.
   if (saved.subject === OLD_SUBJECT) saved.subject = DEFAULT_INVITE.subject;
+  saved.body = saved.body.replace(/Emanuel Wetter\nPaint Magnet\s*$/, "Emanuel Wetter\nFounder & CEO, Paint Magnet");
   return { ...saved, body: saved.body.replace(OLD_LINE, `If you have any questions, message us on WhatsApp: ${WHATSAPP}`) };
 }
 
