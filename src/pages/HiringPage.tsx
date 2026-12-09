@@ -121,6 +121,10 @@ function StageActions({ a, onInvite }: { a: Applicant; onInvite: () => void }) {
   const invite = (label: string, primary: boolean) => <button key="i" className={primary ? "btn-primary" : "btn"} disabled={a.invite?.status === "sending"} onClick={onInvite}><Send size={15} />{label}</button>;
   const backup = <button key="b" className="btn" onClick={() => move("backup", `${a.name} moved to Backup`)}>Backup</button>;
   const reject = <button key="r" className="btn text-red-600 dark:text-red-400" onClick={() => move("rejected", `${a.name} rejected`)}><X size={15} />Reject</button>;
+  if (a.videoUrl === null && ["new", "contacted", "backup"].includes(a.stage)) {
+    // No intro video: it can't move forward, only be parked or rejected.
+    return <div className="flex flex-wrap items-center gap-2">{a.stage === "backup" ? reject : [backup, reject]}</div>;
+  }
   const steps: Record<string, React.ReactNode[]> = {
     new: [invite("Invite now", false), qualify, backup, reject],
     contacted: [invite("Invite now", false), qualify, backup, reject],
@@ -517,7 +521,11 @@ function ScreenOne({ a, left, look, criteria, onSkip, onOpen }: { a: Applicant; 
         <button className="btn text-red-600 dark:text-red-400" onClick={() => decide("rejected", `${a.name} rejected`)}><X size={15} />Reject</button>
         <button className="btn" onClick={() => decide("backup", `${a.name} moved to Backup`)}>Backup</button>
         <button className="btn" onClick={onSkip}><SkipForward size={15} />Skip for now</button>
-        <button className="btn-primary !px-6 !py-2.5 !text-base" onClick={() => decide("qualified", `${a.name} is qualified`)}><CircleCheck size={17} />Qualify</button>
+        {a.videoUrl === null ? (
+          <span className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"><VideoOff size={16} />No video, can't qualify</span>
+        ) : (
+          <button className="btn-primary !px-6 !py-2.5 !text-base" onClick={() => decide("qualified", `${a.name} is qualified`)}><CircleCheck size={17} />Qualify</button>
+        )}
       </div>
     </section>
   );

@@ -58,6 +58,9 @@ function videoLink(raw: string | undefined): string | null {
   return /^https?:\/\//i.test(t) ? t : `https://${t}`;
 }
 
+/** Stages that need an intro video first. */
+const NEEDS_VIDEO = ["qualified", "interview_sent", "interview_booked", "hired"];
+
 // ---------------------------------------------------------------- the Hiring page
 
 export const list = query({
@@ -152,6 +155,9 @@ export const update = mutation({
       .withIndex("by_submissionId", (q) => q.eq("submissionId", args.submissionId))
       .unique();
     if (applicant === null) throw new ConvexError("Applicant not found");
+    if (args.stage !== undefined && NEEDS_VIDEO.includes(args.stage) && videoLink(applicant.videoUrl) === null) {
+      throw new ConvexError("This applicant has not submitted an intro video, so they can't be qualified.");
+    }
     const existing = await review(ctx, args.submissionId);
     const patch = {
       ...(args.stage !== undefined ? { stage: args.stage } : {}),
@@ -236,6 +242,7 @@ export const sendInvite = mutation({
     const me = await requirePage(ctx, "hiring");
     const applicant = await ctx.db.query("applicants").withIndex("by_submissionId", (q) => q.eq("submissionId", args.submissionId)).unique();
     if (applicant === null) throw new ConvexError("Applicant not found");
+    if (videoLink(applicant.videoUrl) === null) throw new ConvexError("This applicant has not submitted an intro video, so they can't be invited.");
     const to = applicant.email?.trim() ?? "";
     if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) throw new ConvexError("This applicant has no usable email address");
     if ((await ctx.db.query("integrations").withIndex("by_key", (q) => q.eq("key", "gmail")).unique()) === null) throw new ConvexError("Gmail isn't connected yet. The owner connects it on the Connections page.");
