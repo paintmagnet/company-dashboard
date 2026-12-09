@@ -137,42 +137,124 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
 }
 
 /** Shows the exact email before it goes out; nothing is sent until Send is pressed. */
-function InviteDialog({ a, isOwner, onClose, onSettings }: { a: Applicant; isOwner: boolean; onClose: () => void; onSettings: () => void }) {
+type Compose = { id: string; mode: "invite" | "message" };
+
+/** Ready-made one-off emails; the text stays editable before sending. */
+const QUICK_MESSAGES: Array<{ label: string; subject: string; body: (first: string) => string }> = [
+  {
+    label: "Loom link not working",
+    subject: "Your intro video link",
+    body: (first) => `Hi ${first},\n\nI just received your application, but the Loom video link is not working. Would you mind sending a new one?\n\nThanks,\nEmanuel`,
+  },
+  {
+    label: "No video sent",
+    subject: "Your intro video",
+    body: (first) => `Hi ${first},\n\nThanks for applying. I couldn't find an intro video in your application. Could you record a short Loom introducing yourself and send me the link?\n\nThanks,\nEmanuel`,
+  },
+];
+
+/**
+ * One email to one applicant. "invite" starts from the saved invite template and moves them to Interview sent;
+ * "message" is any other email and changes nothing else. Either way the text can be changed for this email only.
+ */
+function ComposeDialog({ a, mode, isOwner, onClose, onSettings }: { a: Applicant; mode: "invite" | "message"; isOwner: boolean; onClose: () => void; onSettings: () => void }) {
   const cfg = useQuery(api.hiring.invite);
-  const send = useMutation(api.hiring.sendInvite);
-  const [busy, setBusy] = useState(false);
-  if (cfg === undefined) return <Modal title="Interview invite" onClose={onClose}><p className="text-sm text-slate-500">Loading…</p></Modal>;
+  if (cfg === undefined) return <Modal title={mode === "invite" ? "Interview invite" : "Email"} onClose={onClose}><p className="text-sm text-slate-500">Loading…</p></Modal>;
   const link = cfg.settings.links[a.role] || cfg.settings.link;
-  const blocker = !a.email ? "This applicant has no email address in the application." : cfg.from === null ? "Gmail isn't connected yet, so the dashboard can't send email." : link === "" ? `No interview booking link is set${cfg.settings.link === "" ? "" : ` for ${a.role}`}.` : null;
-  return (
-    <Modal title={`Interview invite for ${a.name}`} onClose={onClose}>
-      {blocker ? (
+  const blocker = !a.email
+    ? "This applicant has no email address in the application."
+    : cfg.from === null
+      ? "Gmail isn't connected yet, so the dashboard can't send email."
+      : mode === "invite" && link === ""
+        ? `No interview booking link is set${cfg.settings.link === "" ? "" : ` for ${a.role}`}.`
+        : null;
+  if (blocker) {
+    return (
+      <Modal title={mode === "invite" ? `Interview invite for ${a.name}` : `Email ${a.name}`} onClose={onClose}>
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
           <p>{blocker}</p>
           {isOwner && cfg.from === null && a.email && <Link to="/connections" className="btn-primary mt-3">Connect Gmail</Link>}
-          {isOwner && cfg.from !== null && a.email && <button className="btn-primary mt-3" onClick={onSettings}>Set the booking link</button>}
+          {isOwner && cfg.from !== null && a.email && mode === "invite" && <button className="btn-primary mt-3" onClick={onSettings}>Set the booking link</button>}
           {!isOwner && <p className="mt-2">Ask the owner to set this up.</p>}
         </div>
-      ) : (
-        <>
-          <dl className="space-y-1.5 text-sm">
-            <div className="grid grid-cols-[4.5rem_1fr] gap-2"><dt className="text-slate-500">From</dt><dd>{cfg.from}</dd></div>
-            <div className="grid grid-cols-[4.5rem_1fr] gap-2"><dt className="text-slate-500">To</dt><dd>{a.name} &lt;{a.email}&gt;</dd></div>
-            <div className="grid grid-cols-[4.5rem_1fr] gap-2"><dt className="text-slate-500">Subject</dt><dd className="font-medium">{fillInvite(cfg.settings.subject, a, link)}</dd></div>
-          </dl>
-          <pre className="mt-4 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-zinc-50 p-4 font-sans text-sm leading-relaxed dark:bg-zinc-800/60">{fillInvite(cfg.settings.body, a, link)}</pre>
-          {cfg.gmailError && <p className="mt-3 text-sm text-red-600">The last send had a problem: {cfg.gmailError}</p>}
-          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-            {isOwner && <button className="btn mr-auto" onClick={onSettings}><Settings2 size={15} />Edit the email</button>}
-            <button className="btn" onClick={onClose}>Cancel</button>
-            <button className="btn-primary" disabled={busy} onClick={() => { setBusy(true); send({ submissionId: a.submissionId }).then(() => { toast.success(`Sending the invite to ${a.name}`); onClose(); }).catch((e) => { toast.error(errorMessage(e)); setBusy(false); }); }}>
-              <Send size={15} />{busy ? "Sending…" : "Send the email"}
-            </button>
-          </div>
-        </>
+      </Modal>
+    );
+  }
+  return (
+    <ComposeForm
+      key={mode}
+      a={a}
+      mode={mode}
+      from={cfg.from ?? ""}
+      gmailError={cfg.gmailError}
+      isOwner={isOwner}
+      onSettings={onSettings}
+      onClose={onClose}
+      initial={mode === "invite" ? { subject: fillInvite(cfg.settings.subject, a, link), body: fillInvite(cfg.settings.body, a, link) } : { subject: "", body: "" }}
+    />
+  );
+}
+
+function ComposeForm({ a, mode, from, gmailError, isOwner, onSettings, onClose, initial }: {
+  a: Applicant; mode: "invite" | "message"; from: string; gmailError: string | null; isOwner: boolean; onSettings: () => void; onClose: () => void; initial: { subject: string; body: string };
+}) {
+  const send = useMutation(api.hiring.sendInvite);
+  const [f, setF] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const first = a.name.trim().split(/\s+/)[0] ?? "";
+  const edited = mode === "invite" && (f.subject !== initial.subject || f.body !== initial.body);
+  const ready = f.subject.trim() !== "" && f.body.trim() !== "";
+  return (
+    <Modal title={mode === "invite" ? `Interview invite for ${a.name}` : `Email ${a.name}`} onClose={onClose} wide>
+      <dl className="space-y-1.5 text-sm">
+        <div className="grid grid-cols-[4.5rem_1fr] gap-2"><dt className="text-slate-500">From</dt><dd>{from}</dd></div>
+        <div className="grid grid-cols-[4.5rem_1fr] gap-2"><dt className="text-slate-500">To</dt><dd>{a.name} &lt;{a.email}&gt;</dd></div>
+      </dl>
+      {mode === "message" && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-500">Start from:</span>
+          {QUICK_MESSAGES.map((q) => (
+            <button key={q.label} className="pill" onClick={() => setF({ subject: q.subject, body: q.body(first) })}>{q.label}</button>
+          ))}
+        </div>
       )}
+      <div className="mt-4 space-y-3">
+        <div><label className="label" htmlFor="c-subject">Subject</label><input id="c-subject" className="input" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></div>
+        <div><label className="label" htmlFor="c-body">Text</label><textarea id="c-body" className="input min-h-56 font-sans leading-relaxed" value={f.body} placeholder={`Hi ${first},`} onChange={(e) => setF({ ...f, body: e.target.value })} /></div>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">
+        {mode === "invite"
+          ? <>Changes here are for this email only. {edited && <button className="underline" onClick={() => setF(initial)}>Undo my changes</button>}</>
+          : "Sent from your Gmail. Their stage doesn't change; the email is added to their notes."}
+      </p>
+      {gmailError && <p className="mt-3 text-sm text-red-600">The last send had a problem: {gmailError}</p>}
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+        {isOwner && mode === "invite" && <button className="btn mr-auto" onClick={onSettings}><Settings2 size={15} />Edit the saved template</button>}
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button
+          className="btn-primary"
+          disabled={busy || !ready}
+          onClick={() => {
+            setBusy(true);
+            const args = mode === "invite"
+              ? { submissionId: a.submissionId, kind: "invite" as const, ...(edited ? { subject: f.subject, body: f.body } : {}) }
+              : { submissionId: a.submissionId, kind: "message" as const, subject: f.subject, body: f.body };
+            send(args)
+              .then(() => { toast.success(mode === "invite" ? `Sending the invite to ${a.name}` : `Sending your email to ${a.name}`); onClose(); })
+              .catch((e) => { toast.error(errorMessage(e)); setBusy(false); });
+          }}
+        >
+          <Send size={15} />{busy ? "Sending…" : "Send the email"}
+        </button>
+      </div>
     </Modal>
   );
+}
+
+/** Opens a one-off email to the applicant. */
+function EmailButton({ a, onEmail }: { a: Applicant; onEmail: () => void }) {
+  if (!a.email) return null;
+  return <button className="btn" onClick={onEmail} title="Send this applicant a custom email"><Mail size={15} />Email</button>;
 }
 
 function InviteSettings({ roles, onClose }: { roles: string[]; onClose: () => void }) {
@@ -231,7 +313,7 @@ function Chip({ active, onClick, children, tint }: { active: boolean; onClick: (
   );
 }
 
-function Card({ a, look, onOpen, onInvite }: { a: Applicant; look: RoleLook; onOpen: () => void; onInvite: () => void }) {
+function Card({ a, look, onOpen, onInvite, onEmail }: { a: Applicant; look: RoleLook; onOpen: () => void; onInvite: () => void; onEmail: () => void }) {
   const [playing, setPlaying] = useState(false);
   const why = motivation(a);
   const past = background(a);
@@ -286,6 +368,7 @@ function Card({ a, look, onOpen, onInvite }: { a: Applicant; look: RoleLook; onO
       )}
       <InviteLine a={a} />
       <SheetLink a={a} />
+      <EmailButton a={a} onEmail={onEmail} />
       <StageActions a={a} onInvite={onInvite} />
     </div>
     </article>
@@ -318,7 +401,7 @@ function SheetLink({ a }: { a: Applicant }) {
   );
 }
 
-function Drawer({ a, look, onClose, onInvite }: { a: Applicant; look: RoleLook; onClose: () => void; onInvite: () => void }) {
+function Drawer({ a, look, onClose, onInvite, onEmail }: { a: Applicant; look: RoleLook; onClose: () => void; onInvite: () => void; onEmail: () => void }) {
   const update = useMutation(api.hiring.update);
   const addNote = useMutation(api.hiring.addNote);
   const [note, setNote] = useState("");
@@ -368,7 +451,7 @@ function Drawer({ a, look, onClose, onInvite }: { a: Applicant; look: RoleLook; 
           <div className="mt-3">{a.videoUrl ? <Video url={a.videoUrl} /> : <div className="rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-500 dark:border-zinc-700">Video not submitted. The application has no intro video link.</div>}</div>
           <div className="mt-5 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900">
             <div className="mb-2 text-xs font-medium text-slate-500">Next step</div>
-            <StageActions a={a} onInvite={onInvite} />
+            <div className="flex flex-wrap items-center gap-2"><StageActions a={a} onInvite={onInvite} /><EmailButton a={a} onEmail={onEmail} /></div>
             {a.invite && <div className="mt-2.5"><InviteLine a={a} /></div>}
           </div>
         </div>
@@ -532,7 +615,7 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
   const [only, setOnly] = useState<{ test: boolean; video: boolean; est: boolean; slack: boolean }>({ test: false, video: false, est: false, slack: false });
   const [openId, setOpenId] = useState<string | null>(null);
   const [showCriteria, setShowCriteria] = useState(false);
-  const [inviteId, setInviteId] = useState<string | null>(null);
+  const [compose, setCompose] = useState<Compose | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [screenRole, setScreenRole] = useState("all");
   const [weekAgo] = useState(() => Date.now() - 7 * 86_400_000);
@@ -605,7 +688,7 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
   const cards = (empty: string) => (
     <div className="space-y-3">
       <p className="text-sm text-zinc-500">Showing {page.length} of {shown.length} {shown.length === 1 ? "applicant" : "applicants"}</p>
-      {page.map((a) => <Card key={a.submissionId} a={a} look={lookOf(a.role)} onOpen={() => setOpenId(a.submissionId)} onInvite={() => setInviteId(a.submissionId)} />)}
+      {page.map((a) => <Card key={a.submissionId} a={a} look={lookOf(a.role)} onOpen={() => setOpenId(a.submissionId)} onInvite={() => setCompose({ id: a.submissionId, mode: "invite" })} onEmail={() => setCompose({ id: a.submissionId, mode: "message" })} />)}
       {shown.length === 0 && <div className="card p-8 text-center text-sm text-zinc-500">{empty}</div>}
       {shown.length > page.length && <p className="text-center text-sm text-zinc-500">Search or filter to narrow down the other {shown.length - page.length}.</p>}
     </div>
@@ -760,8 +843,8 @@ export default function HiringPage({ isOwner }: { isOwner: boolean }) {
       </div>
       </div>
 
-      {open && <Drawer key={open.submissionId} a={open} look={lookOf(open.role)} onClose={() => setOpenId(null)} onInvite={() => setInviteId(open.submissionId)} />}
-      {inviteId !== null && !settingsOpen && (() => { const who = all.find((x) => x.submissionId === inviteId); return who ? <InviteDialog a={who} isOwner={isOwner} onClose={() => setInviteId(null)} onSettings={() => setSettingsOpen(true)} /> : null; })()}
+      {open && <Drawer key={open.submissionId} a={open} look={lookOf(open.role)} onClose={() => setOpenId(null)} onInvite={() => setCompose({ id: open.submissionId, mode: "invite" })} onEmail={() => setCompose({ id: open.submissionId, mode: "message" })} />}
+      {compose !== null && !settingsOpen && (() => { const who = all.find((x) => x.submissionId === compose.id); return who ? <ComposeDialog a={who} mode={compose.mode} isOwner={isOwner} onClose={() => setCompose(null)} onSettings={() => setSettingsOpen(true)} /> : null; })()}
       {settingsOpen && <InviteSettings roles={roles} onClose={() => setSettingsOpen(false)} />}
     </div>
   );

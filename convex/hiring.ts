@@ -337,16 +337,37 @@ export const saveInvite = mutation({
 });
 
 /** Emails the applicant the interview booking link from the connected Gmail, then moves them to "Interview sent". */
+/**
+ * Emails one applicant from the owner's Gmail. kind "invite" (default) is the interview invite and moves them to
+ * "Interview sent"; kind "message" is any other email and leaves the stage alone. subject/body, when given, are
+ * the text as edited in the dialog for this one email; the saved template is not changed.
+ */
 export const sendInvite = mutation({
-  args: { submissionId: v.string() },
+  args: {
+    submissionId: v.string(),
+    kind: v.optional(v.union(v.literal("invite"), v.literal("message"))),
+    subject: v.optional(v.string()),
+    body: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const me = await requirePage(ctx, "hiring");
+    const kind = args.kind ?? "invite";
     const applicant = await ctx.db.query("applicants").withIndex("by_submissionId", (q) => q.eq("submissionId", args.submissionId)).unique();
     if (applicant === null) throw new ConvexError("Applicant not found");
-    if (videoLink(applicant.videoUrl) === null) throw new ConvexError("This applicant has not submitted an intro video, so they can't be invited.");
+    if (kind === "invite" && videoLink(applicant.videoUrl) === null) throw new ConvexError("This applicant has not submitted an intro video, so they can't be invited.");
     const to = applicant.email?.trim() ?? "";
     if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) throw new ConvexError("This applicant has no usable email address");
     if ((await ctx.db.query("integrations").withIndex("by_key", (q) => q.eq("key", "gmail")).unique()) === null) throw new ConvexError("Gmail isn't connected yet. The owner connects it on the Connections page.");
+    const subjectIn = args.subject?.trim() ?? "";
+    const bodyIn = args.body?.trim() ?? "";
+    if (kind === "message") {
+      if (subjectIn === "" || bodyIn === "") throw new ConvexError("Write a subject and a message first.");
+      if (subjectIn.length > 200 || bodyIn.length > 10_000) throw new ConvexError("That email is too long.");
+      await ctx.scheduler.runAfter(0, internal.gmail.sendInvite, {
+        submissionId: args.submissionId, to, name: applicant.name, by: me.name, subject: subjectIn, body: bodyIn, kind,
+      });
+      return null;
+    }
     const cfg = await inviteConfig(ctx);
     const link = cfg.links[applicant.role] || cfg.link;
     if (link === "") throw new ConvexError("No interview booking link is set yet. The owner sets it under Invite email on the Hiring page.");
@@ -357,15 +378,23 @@ export const sendInvite = mutation({
     else await ctx.db.patch("applicantReviews", existing._id, patch);
     await ctx.scheduler.runAfter(0, internal.gmail.sendInvite, {
       submissionId: args.submissionId, to, name: applicant.name, by: me.name,
-      subject: fill(cfg.subject, applicant, link), body: fill(cfg.body, applicant, link),
+      subject: subjectIn !== "" ? subjectIn : fill(cfg.subject, applicant, link),
+      body: bodyIn !== "" ? bodyIn : fill(cfg.body, applicant, link),
+      kind,
     });
     return null;
   },
 });
 
 export const inviteResult = internalMutation({
-  args: { submissionId: v.string(), by: v.string(), error: v.optional(v.string()) },
+  args: { submissionId: v.string(), by: v.string(), error: v.optional(v.string()), kind: v.optional(v.string()), subject: v.optional(v.string()) },
   handler: async (ctx, args): Promise<null> => {
+    if (args.kind === "message") {
+      // A one-off email: only a note, so it shows on the applicant and nothing else changes.
+      const text = args.error === undefined ? `Email sent: "${args.subject ?? ""}"` : `Email "${args.subject ?? ""}" was not sent. ${args.error}`;
+      await ctx.db.insert("applicantNotes", { submissionId: args.submissionId, text: text.slice(0, 500), by: args.by, at: Date.now() });
+      return null;
+    }
     const r = await review(ctx, args.submissionId);
     if (r === null) return null;
     if (args.error !== undefined) {

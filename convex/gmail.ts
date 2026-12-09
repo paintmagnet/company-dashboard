@@ -171,11 +171,11 @@ export const noteError = internalMutation({
 
 /** Sends one interview invite that hiring.sendInvite has already checked and marked as "sending". */
 export const sendInvite = internalAction({
-  args: { submissionId: v.string(), to: v.string(), name: v.string(), subject: v.string(), body: v.string(), by: v.string() },
+  args: { submissionId: v.string(), to: v.string(), name: v.string(), subject: v.string(), body: v.string(), by: v.string(), kind: v.optional(v.string()) },
   handler: async (ctx, a): Promise<null> => {
     const fail = async (error: string, account = false) => {
       if (account) await ctx.runMutation(internal.gmail.noteError, { error });
-      await ctx.runMutation(internal.hiring.inviteResult, { submissionId: a.submissionId, by: a.by, error });
+      await ctx.runMutation(internal.hiring.inviteResult, { submissionId: a.submissionId, by: a.by, error, kind: a.kind, subject: a.subject });
       return null;
     };
     try {
@@ -198,7 +198,7 @@ export const sendInvite = internalAction({
         return await fail(`The email was not sent. ${detail}`.slice(0, 300), res.status === 401 || res.status === 403);
       }
       await ctx.runMutation(internal.gmail.noteError, {});
-      await ctx.runMutation(internal.hiring.inviteResult, { submissionId: a.submissionId, by: a.by });
+      await ctx.runMutation(internal.hiring.inviteResult, { submissionId: a.submissionId, by: a.by, kind: a.kind, subject: a.subject });
     } catch (err) {
       return await fail(err instanceof Error ? `The email was not sent. ${err.message}`.slice(0, 300) : "The email was not sent.");
     }

@@ -163,6 +163,11 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   Rep is called "Client Sales Rep / Appointment Setter" in the email
   (`ROLE_TITLES`, in both convex/hiring.ts and HiringPage.tsx); WhatsApp
   Business +1 (646) 964-3282 replaces "reply to this email".
+- Custom emails: the send dialog (`ComposeDialog`) lets the subject and text be
+  edited for that one email (template untouched). An "Email" button on cards
+  and the panel sends any one-off email (`sendInvite` with kind "message",
+  quick starts in `QUICK_MESSAGES`): no video/link checks, stage unchanged,
+  result written as a note.
 - Not built: "Submitted test task" filter.
 - With a Claude key, each new applicant gets a 1-10 fit score from the written
   answers (`claude-haiku-5-5`); the UI says Claude has not watched the video.
