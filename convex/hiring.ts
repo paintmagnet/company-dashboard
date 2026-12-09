@@ -206,8 +206,15 @@ async function inviteConfig(ctx: QueryCtx): Promise<InviteSettings> {
   return { ...saved, body: saved.body.replace(OLD_LINE, `If you have any questions, message us on WhatsApp: ${WHATSAPP}`) };
 }
 
+/** How a role is named in the invite email, where it differs from the dashboard (keep in step with HiringPage.tsx). */
+export const ROLE_TITLES: Record<string, string> = { "Client Sales Rep": "Client Sales Rep / Appointment Setter" };
+
 const fill = (text: string, a: { name: string; role: string }, link: string) =>
-  text.replaceAll("{first_name}", a.name.trim().split(/\s+/)[0] ?? "").replaceAll("{name}", a.name.trim()).replaceAll("{role}", a.role).replaceAll("{link}", link);
+  text
+    .replaceAll("{first_name}", a.name.trim().split(/\s+/)[0] ?? "")
+    .replaceAll("{name}", a.name.trim())
+    .replaceAll("{role}", ROLE_TITLES[a.role] ?? a.role)
+    .replaceAll("{link}", link);
 
 /** The invite email as it will be sent, and whether sending is possible right now. */
 export const invite = query({

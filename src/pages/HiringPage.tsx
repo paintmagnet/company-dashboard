@@ -144,8 +144,11 @@ function StageActions({ a, onInvite }: { a: Applicant; onInvite: () => void }) {
   return <div className="flex flex-wrap items-center gap-2">{steps[a.stage] ?? steps.new}</div>;
 }
 
+// How a role is named in the invite email (same map as ROLE_TITLES in convex/hiring.ts).
+const ROLE_TITLES: Record<string, string> = { "Client Sales Rep": "Client Sales Rep / Appointment Setter" };
+
 const fillInvite = (text: string, a: Applicant, link: string) =>
-  text.replaceAll("{first_name}", a.name.trim().split(/\s+/)[0] ?? "").replaceAll("{name}", a.name.trim()).replaceAll("{role}", a.role).replaceAll("{link}", link);
+  text.replaceAll("{first_name}", a.name.trim().split(/\s+/)[0] ?? "").replaceAll("{name}", a.name.trim()).replaceAll("{role}", ROLE_TITLES[a.role] ?? a.role).replaceAll("{link}", link);
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   return (
