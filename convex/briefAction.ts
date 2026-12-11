@@ -153,15 +153,15 @@ async function writeBrief(c: Ctx, transcript: string): Promise<Sections> {
     .join("\n");
   const prompt = `You prepare a sales closer at Paint Magnet, a marketing agency that gets painting contractors booked repaint estimates through Meta ads and appointment setting. Below is the transcript of the setting call (a setter qualifying the prospect) that led to a booked discovery call, plus what the CRM knows.
 
-Write a brief the closer reads two minutes before the discovery call. Use only what the transcript and CRM data support. If something was not discussed, say "Not discussed on the call" instead of guessing. Be specific: use the prospect's own numbers and words where they gave them. Plain sentences, no markdown.
+Write a SHORT brief the closer can read in under a minute before the discovery call. Use only what the transcript and CRM data support; never guess. Be specific: use the prospect's own numbers and words. Plain sentences, no markdown. Keep it tight: no filler, no repeating the same fact in two sections, and skip anything that was not discussed (do not write "not discussed" lines; if a whole section has nothing, write "Not discussed on the call").
 
 Call the save_brief tool with these fields:
-- "overview": 2-3 sentences. Who this is and how the call went.
-- "company": what the business is, size, team, services, service area, how long in business.
-- "goals": what they want (revenue, jobs per month, growth, type of work).
-- "situation": where they are now: current lead sources, marketing tried, agencies used, workload, revenue, pains.
-- "objections": array of short strings. Concerns they raised or are likely to raise, each with the reason.
-- "talkingPoints": array of short strings. What the closer should bring up or confirm on the discovery call.
+- "overview": at most 2 short sentences. Who this is and the one thing that matters most.
+- "company": at most 2 short sentences. Business, size/team, location, years in business.
+- "goals": at most 2 short sentences. What they want, with their numbers.
+- "situation": at most 2 short sentences. Where they are now: lead sources, marketing or agencies tried, main pain.
+- "objections": array of at most 3 short strings (under 15 words each). Concerns they raised or are likely to raise.
+- "talkingPoints": array of at most 4 short strings (under 15 words each). What to bring up or confirm on the call.
 
 CRM data:
 ${known}

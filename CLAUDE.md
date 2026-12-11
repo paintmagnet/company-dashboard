@@ -115,6 +115,10 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   Claude answers through the `save_brief` tool with `tool_choice: auto`:
   Sonnet 5.5 rejects a forced tool choice, and it thinks first, so
   `max_tokens` is 16000 (1500 cut the answer off).
+- Briefs are kept short (owner, 2026-12-11): at most 2 sentences per text
+  section, 3 objections and 4 talking points of under 15 words, no "not
+  discussed" filler lines. Existing briefs keep their old length until
+  "Write again".
 - Project Blue (the team's dialer, app.tryprojectblue.com) posts dialer events
   to `POST /projectblue/webhook?key=<secret>` (`convex/projectblue.ts`). Calls
   land in `calls`, keyed by the prospect's last 10 phone digits;
