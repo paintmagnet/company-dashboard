@@ -215,6 +215,16 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   the previous numbers stay on screen, slightly dimmed, while the new period
   loads. Plain `useQuery` blanks the page for a moment on every switch.
 
+## Usage limits (2026-12-13 outage)
+- On the Convex Free plan the team was disabled for Database I/O (3.38 GB of 1 GB
+  in Dec 2026; top: hiring.saveSheet, b2b.replaceLeads/replaceCalls, hiring.unscored,
+  hiring.list, ghl.known). Every query then fails with "Server Error".
+- Syncs now skip unchanged data: hiring sheets and the B2B sheets store a sha256
+  of the parsed rows (`hiringSheets.hash`, `syncStatus.hash`) and only write when
+  it changes; `saveSheet` skips rows that are identical; scoring only runs after
+  a change. Crons: GHL 10 min, hiring / interviews / B2B 15 min.
+- `src/components/ErrorBoundary.tsx` shows a message instead of an endless "Loading…".
+
 ## Rules
 - Every query/mutation checks identity and page permission
   (`convex/lib/permissions.ts`); hiding nav items is not enough.

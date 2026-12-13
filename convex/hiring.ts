@@ -513,16 +513,27 @@ export const removeServiceAccount = mutation({
 
 export const syncState = internalQuery({
   args: {},
-  handler: async (ctx): Promise<{ key: string; anthropicKey: string | null; sheets: Array<{ sheetId: string; role: string }> } | null> => {
+  handler: async (ctx): Promise<{ key: string; anthropicKey: string | null; sheets: Array<{ sheetId: string; role: string }>; hashes: Record<string, string> } | null> => {
     const sa = await ctx.db.query("integrations").withIndex("by_key", (q) => q.eq("key", SA)).unique();
     if (sa === null) return null;
     const claude = await ctx.db.query("integrations").withIndex("by_key", (q) => q.eq("key", "anthropic")).unique();
     const known = await ctx.db.query("hiringSheets").collect();
     const sheets = new Map(DEFAULT_SHEETS.map((s) => [s.sheetId, s.role]));
     for (const k of known) if (!sheets.has(k.sheetId)) sheets.set(k.sheetId, k.role);
-    return { key: sa.token, anthropicKey: claude?.token ?? null, sheets: [...sheets].map(([sheetId, role]) => ({ sheetId, role })) };
+    const hashes: Record<string, string> = {};
+    for (const k of known) if (k.hash !== undefined) hashes[k.sheetId] = k.hash;
+    return { key: sa.token, anthropicKey: claude?.token ?? null, sheets: [...sheets].map(([sheetId, role]) => ({ sheetId, role })), hashes };
   },
 });
+
+/** True when a stored applicant already holds exactly these sheet values (writing it again would only cost I/O). */
+function sameRow(existing: Doc<"applicants">, row: Record<string, unknown>): boolean {
+  const { _id, _creationTime, syncedAt, ...stored } = existing as Doc<"applicants"> & { syncedAt?: number };
+  void _id; void _creationTime; void syncedAt;
+  const norm = (o: Record<string, unknown>) =>
+    JSON.stringify(Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => [k, o[k]]));
+  return norm(stored as Record<string, unknown>) === norm(row);
+}
 
 export const saveSheet = internalMutation({
   args: {
@@ -530,6 +541,7 @@ export const saveSheet = internalMutation({
     role: v.string(),
     total: v.optional(v.number()), // applicants in the whole sheet (rows arrive in chunks)
     error: v.optional(v.string()),
+    hash: v.optional(v.string()), // sent with the last chunk only, once every row is written
     rows: v.array(v.object(applicantRow)),
   },
   handler: async (ctx, args): Promise<null> => {
@@ -541,7 +553,7 @@ export const saveSheet = internalMutation({
           .withIndex("by_submissionId", (q) => q.eq("submissionId", row.submissionId))
           .unique();
         if (existing === null) await ctx.db.insert("applicants", { ...row, syncedAt: now });
-        else await ctx.db.replace("applicants", existing._id, { ...row, syncedAt: now });
+        else if (!sameRow(existing, row)) await ctx.db.replace("applicants", existing._id, { ...row, syncedAt: now });
       }
     }
     const sheet = await ctx.db.query("hiringSheets").withIndex("by_sheetId", (q) => q.eq("sheetId", args.sheetId)).unique();
@@ -550,6 +562,7 @@ export const saveSheet = internalMutation({
       lastSyncAt: now,
       lastError: args.error,
       ...(args.error === undefined ? { count: args.total ?? args.rows.length } : {}),
+      ...(args.hash !== undefined ? { hash: args.hash } : {}),
     };
     if (sheet === null) await ctx.db.insert("hiringSheets", { sheetId: args.sheetId, ...fields });
     else await ctx.db.patch("hiringSheets", sheet._id, fields);

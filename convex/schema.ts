@@ -182,6 +182,7 @@ export default defineSchema({
     ok: v.boolean(),
     error: v.optional(v.string()),
     info: v.optional(v.string()),
+    hash: v.optional(v.string()),
   }).index("by_key", ["key"]),
 
   // Google Sheets that hold job applications (one per role). Filled from the
@@ -192,6 +193,8 @@ export default defineSchema({
     count: v.optional(v.number()),
     lastSyncAt: v.optional(v.number()),
     lastError: v.optional(v.string()),
+    // Hash of the parsed rows at the last full write: an unchanged sheet is not rewritten.
+    hash: v.optional(v.string()),
   }).index("by_sheetId", ["sheetId"]),
 
   // One row per application, copied from the role's sheet. Replaced on every

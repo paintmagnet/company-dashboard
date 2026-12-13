@@ -7,6 +7,7 @@ import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { Toaster } from "sonner";
 import { api } from "../convex/_generated/api";
 import App from "./App";
+import ErrorBoundary from "./components/ErrorBoundary";
 import "./index.css";
 
 if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark");
@@ -15,6 +16,7 @@ const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
+    <ErrorBoundary>
     <ConvexAuthProvider
       client={convex}
       api={{
@@ -28,5 +30,6 @@ createRoot(document.getElementById("root")!).render(
         <Toaster position="bottom-right" richColors />
       </BrowserRouter>
     </ConvexAuthProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

@@ -1,5 +1,6 @@
 "use node";
 
+import { createHash } from "node:crypto";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
@@ -173,9 +174,10 @@ ${profile.slice(0, 12000)}`;
 export const run = internalAction({
   args: {},
   handler: async (ctx): Promise<null> => {
-    const st: { key: string; anthropicKey: string | null; sheets: Array<{ sheetId: string; role: string }> } | null =
+    const st: { key: string; anthropicKey: string | null; sheets: Array<{ sheetId: string; role: string }>; hashes: Record<string, string> } | null =
       await ctx.runQuery(internal.hiring.syncState, {});
     if (st === null) return null;
+    let changed = false;
     try {
       const token = await googleToken(st.key);
       const sheets = new Map(st.sheets.map((s) => [s.sheetId, s.role]));
@@ -197,8 +199,22 @@ export const run = internalAction({
           const range = encodeURIComponent(`'${tab.replace(/'/g, "''")}'!A1:BZ5000`);
           const { values } = await sheetsGet<{ values?: string[][] }>(token, `${sheetId}/values/${range}`);
           const rows = parseSheet(sheetId, role, values ?? [], props.sheetId);
+          const hash = createHash("sha256").update(JSON.stringify(rows)).digest("hex");
+          if (st.hashes[sheetId] === hash) {
+            // Nothing changed since the last write: only record that the sheet was checked.
+            await ctx.runMutation(internal.hiring.saveSheet, { sheetId, role, total: rows.length, rows: [] });
+            continue;
+          }
+          changed = true;
           for (let i = 0; i < Math.max(1, rows.length); i += 20) {
-            await ctx.runMutation(internal.hiring.saveSheet, { sheetId, role, total: rows.length, rows: rows.slice(i, i + 20) });
+            const last = i + 20 >= rows.length;
+            await ctx.runMutation(internal.hiring.saveSheet, {
+              sheetId,
+              role,
+              total: rows.length,
+              rows: rows.slice(i, i + 20),
+              ...(last ? { hash } : {}),
+            });
           }
         } catch (err) {
           await ctx.runMutation(internal.hiring.saveSheet, {
@@ -215,7 +231,7 @@ export const run = internalAction({
       return null;
     }
 
-    if (st.anthropicKey !== null) {
+    if (st.anthropicKey !== null && changed) {
       const todo: Array<Doc<"applicants">> = await ctx.runQuery(internal.hiring.unscored, {});
       for (const a of todo) {
         const s = await score(st.anthropicKey, a);

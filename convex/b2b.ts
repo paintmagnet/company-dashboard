@@ -88,6 +88,15 @@ export const googleKey = internalQuery({
   },
 });
 
+/** Hash of the sheets at the last successful write, so an unchanged sheet is not rewritten. */
+export const lastHash = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<string | null> => {
+    const row = await ctx.db.query("syncStatus").withIndex("by_key", (q) => q.eq("key", "b2b")).unique();
+    return row?.hash ?? null;
+  },
+});
+
 /** Replaces one table with what the sheet holds now. `first` clears the old rows. */
 export const replaceLeads = internalMutation({
   args: { first: v.boolean(), rows: v.array(v.object(lead)) },
@@ -108,10 +117,10 @@ export const replaceCalls = internalMutation({
 });
 
 export const setStatus = internalMutation({
-  args: { key: v.string(), ok: v.boolean(), error: v.optional(v.string()), info: v.optional(v.string()) },
+  args: { key: v.string(), ok: v.boolean(), error: v.optional(v.string()), info: v.optional(v.string()), hash: v.optional(v.string()) },
   handler: async (ctx, args): Promise<null> => {
     const existing = await ctx.db.query("syncStatus").withIndex("by_key", (q) => q.eq("key", args.key)).unique();
-    const fields = { lastSyncAt: Date.now(), ok: args.ok, error: args.ok ? undefined : args.error, ...(args.info !== undefined ? { info: args.info } : {}) };
+    const fields = { lastSyncAt: Date.now(), ok: args.ok, error: args.ok ? undefined : args.error, ...(args.info !== undefined ? { info: args.info } : {}), ...(args.hash !== undefined ? { hash: args.hash } : {}) };
     if (existing === null) await ctx.db.insert("syncStatus", { key: args.key, ...fields });
     else await ctx.db.patch("syncStatus", existing._id, fields);
     return null;
