@@ -1,13 +1,12 @@
 import { ConvexError, v } from "convex/values";
-import { components } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
-  internalMutation,
   mutation,
   query,
   type MutationCtx,
 } from "./_generated/server";
 import { MIN_PASSWORD_LENGTH, ownerEmail } from "./config";
+import { upsertLogin, signOutLogin, deleteLogin } from "./lib/authAdmin";
 import { currentUser, requireOwner } from "./lib/permissions";
 import { pageKey } from "./schema";
 
@@ -21,45 +20,24 @@ function normalizeEmail(email: string): string {
   return e;
 }
 
-function passwordMessage(error: { error: string }): string {
-  switch (error.error) {
-    case "PASSWORD_TOO_SHORT":
-      return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
-    case "PASSWORD_TOO_LONG":
-      return "Password is too long";
-    case "PASSWORD_HAS_SURROUNDING_WHITESPACE":
-      return "Password can't start or end with a space";
-    case "PASSWORD_TOO_COMMON":
-      return "That password is too common, pick another";
-    default:
-      return "Password not accepted";
-  }
-}
-
-/** Sets (or replaces) a person's password. Throws a readable error. */
+/** Sets (or replaces) a person's password on their Supabase login. Throws a readable error. */
 async function setPassword(
   ctx: MutationCtx,
   userId: Id<"users">,
   password: string,
 ) {
-  const result = await ctx.runMutation(
-    components.authPassword.public._internal_dangerous_setPassword,
-    { userId, password, minimumLength: MIN_PASSWORD_LENGTH },
-  );
-  if (!result.success) throw new ConvexError(passwordMessage(result.userError));
-  await ctx.db.patch("users", userId, { passwordSetAt: Date.now() });
+  if (password.length < MIN_PASSWORD_LENGTH) throw new ConvexError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+  if (password.trim() !== password) throw new ConvexError("Password can't start or end with a space");
+  const user = await ctx.db.get("users", userId);
+  if (user === null) throw new ConvexError("Person not found");
+  const authId = await upsertLogin(user.email, password, user.authId);
+  await ctx.db.patch("users", userId, { passwordSetAt: Date.now(), authId });
 }
 
 /** Ends every session of a person, so they are signed out everywhere. */
 async function signOutEverywhere(ctx: MutationCtx, userId: Id<"users">) {
-  const sessions = await ctx.runQuery(components.auth.public.listSessions, {
-    userId,
-  });
-  if (sessions.length > 0) {
-    await ctx.runMutation(components.auth.public.revokeSessions, {
-      sessionIds: sessions.map((s) => s.sessionId),
-    });
-  }
+  const user = await ctx.db.get("users", userId);
+  await signOutLogin(user?.authId);
 }
 
 /** Creates the roster row plus its login (username = email). */
@@ -93,35 +71,9 @@ async function createLogin(
     active: true,
     createdAt: Date.now(),
   });
-  // Tell the auth core this id is in use (the user was created by the app).
-  await ctx.runMutation(components.auth.public.markUserIdCreated, { userId });
-
-  const username = await ctx.runMutation(
-    components.authUsername.public.setUsername,
-    { userId, username: email },
-  );
-  if (!username.success) {
-    throw new ConvexError(
-      username.userError.error === "USERNAME_TAKEN"
-        ? "That email already has a login"
-        : "That email can't be used as a login",
-    );
-  }
   await setPassword(ctx, userId, args.password);
   return userId;
 }
-
-/**
- * The auth library requires a createUser callback. Sign-up is never exposed,
- * so reaching this means something tried to self-register: refuse.
- */
-export const rejectSelfSignUp = internalMutation({
-  args: { method: v.object({ name: v.string(), profile: v.any() }) },
-  returns: v.id("users"),
-  handler: async (): Promise<Id<"users">> => {
-    throw new ConvexError("Sign-up is disabled. Ask the owner for a login.");
-  },
-});
 
 /** The signed-in user, or null (signed out, removed or deactivated). */
 export const me = query({
@@ -144,8 +96,9 @@ export const me = query({
 export const needsOwner = query({
   args: {},
   handler: async (ctx) => {
-    const anyUser = await ctx.db.query("users").first();
-    return anyUser === null;
+    const users = await ctx.db.query("users").collect();
+    // Fresh install, or a roster imported from Convex whose owner has no Supabase login yet.
+    return !users.some((u) => u.role === "owner" && u.authId !== undefined);
   },
 });
 
@@ -156,10 +109,17 @@ export const needsOwner = query({
 export const claimOwner = mutation({
   args: { email: v.string(), name: v.string(), password: v.string() },
   handler: async (ctx, args) => {
-    const anyUser = await ctx.db.query("users").first();
-    if (anyUser !== null) throw new ConvexError("The owner account already exists");
+    const users = await ctx.db.query("users").collect();
+    if (users.some((u) => u.role === "owner" && u.authId !== undefined)) throw new ConvexError("The owner account already exists");
     if (normalizeEmail(args.email) !== ownerEmail()) {
       throw new ConvexError("This email is not the owner email for this dashboard");
+    }
+    const imported = users.find((u) => u.email === ownerEmail());
+    if (imported !== undefined) {
+      // Roster came over from Convex: give the existing owner row a login.
+      await ctx.db.patch("users", imported._id, { role: "owner", active: true, name: args.name.trim() || imported.name });
+      await setPassword(ctx, imported._id, args.password);
+      return null;
     }
     await createLogin(ctx, {
       email: args.email,
@@ -272,10 +232,7 @@ export const removeMember = mutation({
     if (user._id === owner._id || user.role === "owner") {
       throw new ConvexError("The owner login can't be removed");
     }
-    await signOutEverywhere(ctx, args.userId);
-    await ctx.runMutation(components.authUsername.public.deleteUsername, {
-      userId: args.userId,
-    });
+    await deleteLogin(user.authId);
     await ctx.db.delete("users", args.userId);
     return null;
   },

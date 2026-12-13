@@ -1,5 +1,5 @@
 import { useConvexAuth, useQuery } from "convex/react";
-import { useAuthActions } from "@convex-dev/auth/react";
+import { useAuthActions } from "./backend/auth";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { api } from "../convex/_generated/api";
 import Shell from "./components/Shell";

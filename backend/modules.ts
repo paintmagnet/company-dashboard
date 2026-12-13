@@ -1,0 +1,19 @@
+// Every backend module, registered by name ("hiring.list").
+export * as ads from "../convex/ads";
+export * as appointments from "../convex/appointments";
+export * as b2b from "../convex/b2b";
+export * as b2bSync from "../convex/b2bSync";
+export * as briefAction from "../convex/briefAction";
+export * as briefs from "../convex/briefs";
+export * as calls from "../convex/calls";
+export * as clients from "../convex/clients";
+export * as connections from "../convex/connections";
+export * as ghl from "../convex/ghl";
+export * as gmail from "../convex/gmail";
+export * as hiring from "../convex/hiring";
+export * as hiringSync from "../convex/hiringSync";
+export * as http from "../convex/http";
+export * as meta from "../convex/meta";
+export * as overview from "../convex/overview";
+export * as projectblue from "../convex/projectblue";
+export * as users from "../convex/users";

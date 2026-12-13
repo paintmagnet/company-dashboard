@@ -1,5 +1,6 @@
 "use node";
 
+import { Buffer } from "node:buffer";
 import { createSign } from "node:crypto";
 
 // Only import this from "use node" files: it needs Node's crypto.

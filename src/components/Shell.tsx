@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { useAuthActions } from "@convex-dev/auth/react";
+import { useAuthActions } from "../backend/auth";
 import { KeyRound, LogOut, Moon, PanelLeft, Plug, Sun } from "lucide-react";
 import { NAV_GROUPS, PAGES, hueFor } from "../lib/pages";
 

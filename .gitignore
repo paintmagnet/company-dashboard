@@ -23,6 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 
-# Convex: generated in CI by `npx convex deploy` (this workspace has no Convex access)
-convex/_generated
+# convex/_generated holds hand-written type stubs (committed); the runtime
+# versions are backend/runtime/*. The built edge function is generated in CI.
+supabase/functions/api/index.ts
+supabase/.temp
 .env.local

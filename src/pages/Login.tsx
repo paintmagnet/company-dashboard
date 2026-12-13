@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { useSignInWithUsernamePassword } from "@convex-dev/auth/methods/username-password/react";
-import { api } from "../../convex/_generated/api";
+import { useSignInWithUsernamePassword } from "../backend/auth";
 
 export function AuthCard({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
@@ -34,7 +33,7 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
 }
 
 export default function Login() {
-  const { signIn, pending } = useSignInWithUsernamePassword(api.auth);
+  const { signIn, pending } = useSignInWithUsernamePassword();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);

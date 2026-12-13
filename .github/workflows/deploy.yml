@@ -17,7 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      CONVEX_DEPLOY_KEY: ${{ secrets.GITHUB }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ secrets.SUPABASE_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,26 +26,86 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Check the deploy key is set
+      - name: Check the Supabase secrets are set
         run: |
-          if [ -z "$CONVEX_DEPLOY_KEY" ]; then
-            echo "::error::Add the GITHUB repository secret holding the Convex production deploy key (Convex dashboard > project settings > production deploy key)."
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$REF" ]; then
+            echo "::error::Add the SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF repository secrets."
             exit 1
           fi
-      # Pushes functions + schema to production and writes convex/_generated.
-      - name: Deploy Convex backend
-        run: npx convex deploy
-      - name: Typecheck frontend
-        run: npx tsc -b
-      # Builds with the production VITE_CONVEX_URL and uploads dist/ to Convex.
-      - name: Build and publish the site
-        run: npx @convex-dev/static-hosting upload --build --prod
-      # Cloudflare Pages serves app.paintmagnet.xyz from the `pages` branch
-      # (no build there). Rebuild with the production backend URL and publish.
-      - name: Build for app.paintmagnet.xyz
+      - name: Typecheck
+        run: npx tsc -p convex/tsconfig.json --noEmit && npx tsc -b
+
+      # Supabase Management API helpers.
+      - name: Read project keys
+        id: keys
+        run: |
+          set -euo pipefail
+          keys=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true")
+          anon=$(echo "$keys" | jq -r '([.[] | select(.type=="publishable")][0].api_key) // ([.[] | select(.name=="anon")][0].api_key)')
+          service=$(echo "$keys" | jq -r '([.[] | select(.type=="secret")][0].api_key) // ([.[] | select(.name=="service_role")][0].api_key)')
+          if [ -z "$anon" ] || [ "$anon" = "null" ] || [ -z "$service" ] || [ "$service" = "null" ]; then
+            echo "::error::Could not read the project's API keys"; exit 1
+          fi
+          echo "::add-mask::$anon"; echo "::add-mask::$service"
+          internal=$(printf '%s:%s' "$SUPABASE_ACCESS_TOKEN" "$REF" | sha256sum | cut -c1-48)
+          echo "::add-mask::$internal"
+          { echo "anon=$anon"; echo "service=$service"; echo "internal=$internal"; } >> "$GITHUB_OUTPUT"
+
+      - name: Database schema
+        run: |
+          set -euo pipefail
+          jq -n --rawfile q supabase/schema.sql '{query: $q}' > /tmp/q.json
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" \
+            --data @/tmp/q.json "https://api.supabase.com/v1/projects/$REF/database/query" > /dev/null
+
+      - name: Auth settings (no public sign-up)
+        run: |
+          curl -fsS -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" \
+            --data '{"disable_signup": true, "site_url": "https://app.paintmagnet.xyz"}' \
+            "https://api.supabase.com/v1/projects/$REF/config/auth" > /dev/null
+
+      - name: Function secrets
+        env:
+          ANON: ${{ steps.keys.outputs.anon }}
+          SERVICE: ${{ steps.keys.outputs.service }}
+          INTERNAL: ${{ steps.keys.outputs.internal }}
+        run: |
+          jq -n --arg a "$ANON" --arg s "$SERVICE" --arg i "$INTERNAL" \
+            '[{name:"DASH_ANON_KEY",value:$a},{name:"DASH_SERVICE_KEY",value:$s},{name:"INTERNAL_KEY",value:$i}]' > /tmp/s.json
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" \
+            --data @/tmp/s.json "https://api.supabase.com/v1/projects/$REF/secrets" > /dev/null
+          rm /tmp/s.json
+
+      - name: Build and deploy the backend function
+        run: |
+          node backend/build.mjs
+          npx -y supabase@latest functions deploy api --project-ref "$REF" --no-verify-jwt --use-api
+
+      - name: Scheduled syncs
+        env:
+          INTERNAL: ${{ steps.keys.outputs.internal }}
+        run: |
+          set -euo pipefail
+          sed -e "s#__FN__#https://$REF.supabase.co/functions/v1/api#" -e "s#__KEY__#$INTERNAL#" supabase/crons.sql > /tmp/c.sql
+          jq -n --rawfile q /tmp/c.sql '{query: $q}' > /tmp/q.json
+          curl -fsS -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" \
+            --data @/tmp/q.json "https://api.supabase.com/v1/projects/$REF/database/query" > /dev/null
+          rm /tmp/c.sql /tmp/q.json
+
+      - name: Health check
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "https://$REF.supabase.co/functions/v1/api/health"; then echo; exit 0; fi
+            sleep 10
+          done
+          echo "::error::The backend function did not answer /health"; exit 1
+
+      # Cloudflare Pages serves app.paintmagnet.xyz from the `pages` branch (no build there).
+      - name: Build the site
         run: npx vite build
         env:
-          VITE_CONVEX_URL: https://cheery-bloodhound-52.convex.cloud
+          VITE_SUPABASE_URL: https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co
+          VITE_SUPABASE_ANON_KEY: ${{ steps.keys.outputs.anon }}
       - name: Publish dist to the pages branch
         env:
           GH_TOKEN: ${{ github.token }}

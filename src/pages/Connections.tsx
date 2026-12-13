@@ -1,3 +1,4 @@
+import ImportBackup from "../components/ImportBackup";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
@@ -361,6 +362,8 @@ export default function Connections() {
           Where the dashboard gets its data: Meta Ads, Google Sheets, Project Blue and each GoHighLevel sub-account.
         </p>
       </header>
+
+      <ImportBackup />
 
       <MetaSection />
       <BriefKeys />

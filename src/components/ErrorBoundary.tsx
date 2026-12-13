@@ -19,7 +19,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
           </h1>
           <p className="mt-2 text-sm text-zinc-500">
             {server
-              ? "The backend (Convex) returned an error. Your data is safe; the owner can check the Convex dashboard for a paused deployment or a usage limit."
+              ? "The backend (Supabase) returned an error. Your data is safe. Try again in a minute; if it keeps happening, the owner can check the Supabase dashboard."
               : this.state.error.message}
           </p>
           <button className="btn mt-4" onClick={() => window.location.reload()}>Try again</button>

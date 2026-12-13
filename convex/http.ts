@@ -1,14 +1,14 @@
 import { callback as gmailCallback } from "./gmail";
-import { httpRouter } from "convex/server";
-import { registerStaticRoutes } from "@convex-dev/static-hosting";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 
-const http = httpRouter();
+// Public endpoints, served under <SUPABASE_URL>/functions/v1/api/<path>.
+const routes: Array<{ path: string; method: "GET" | "POST"; handler: ReturnType<typeof httpAction> }> = [];
+const route = (r: (typeof routes)[number]) => routes.push(r);
 
-http.route({ path: "/google/oauth/callback", method: "GET", handler: gmailCallback });
+route({ path: "/google/oauth/callback", method: "GET", handler: gmailCallback });
 
-http.route({
+route({
   path: "/health",
   method: "GET",
   handler: httpAction(async () => new Response("ok")),
@@ -17,7 +17,7 @@ http.route({
 // GHL workflows POST here on booking / reschedule / cancel. The body is only
 // used to find which sub-account changed; the data itself is then pulled from
 // the GHL API, so a forged call can do nothing except trigger a normal sync.
-http.route({
+route({
   path: "/ghl/webhook",
   method: "POST",
   handler: httpAction(async (ctx, request) => {
@@ -42,7 +42,7 @@ http.route({
 
 // Project Blue dialer events (call.ended, call.recording_ready, ...). The
 // secret in ?key= is checked inside the mutation; without it nothing is stored.
-http.route({
+route({
   path: "/projectblue/webhook",
   method: "POST",
   handler: httpAction(async (ctx, request) => {
@@ -79,9 +79,4 @@ http.route({
   }),
 });
 
-// The Jotform receiver (/jotform/webhook) is added with the Hiring step.
-
-// Exact routes above win; everything else serves the dashboard.
-registerStaticRoutes(http, components.staticHosting);
-
-export default http;
+export default { routes };

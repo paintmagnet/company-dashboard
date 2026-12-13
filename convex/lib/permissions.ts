@@ -1,18 +1,20 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 export type PageKey = Doc<"users">["pages"][number];
 
-/** The signed-in, active user, or null. */
+/** The signed-in, active user, or null. The login (Supabase Auth) is matched to the roster by email. */
 export async function currentUser(
   ctx: QueryCtx | MutationCtx,
 ): Promise<Doc<"users"> | null> {
-  const userId = await getAuthUserId(ctx);
-  if (userId === null) return null;
-  const user = await ctx.db.get("users", userId);
-  if (user === null || !user.active) return null;
+  const email = (ctx as unknown as { auth?: { email?: string | null } }).auth?.email ?? null;
+  if (email === null) return null;
+  const user = await ctx.db
+    .query("users")
+    .withIndex("by_email", (q) => q.eq("email", email.toLowerCase()))
+    .unique();
+  if (user === null || !user.active || user.authId === undefined) return null;
   return user;
 }
 

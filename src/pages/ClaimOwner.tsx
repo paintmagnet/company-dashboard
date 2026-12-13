@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "convex/react";
-import { useSignInWithUsernamePassword } from "@convex-dev/auth/methods/username-password/react";
+import { useSignInWithUsernamePassword } from "../backend/auth";
 import { api } from "../../convex/_generated/api";
 import { errorMessage } from "../lib/pages";
 import { AuthCard } from "./Login";
@@ -8,7 +8,7 @@ import { AuthCard } from "./Login";
 /** First launch only: the owner sets their own password. */
 export default function ClaimOwner() {
   const claim = useMutation(api.users.claimOwner);
-  const { signIn } = useSignInWithUsernamePassword(api.auth);
+  const { signIn } = useSignInWithUsernamePassword();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

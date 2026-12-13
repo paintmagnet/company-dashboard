@@ -39,38 +39,56 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - Not started: whatever else is on the Detail Magnet dashboard (client
   overview, ...): get that list or a link from the owner.
 
-## Stack
-- Backend/DB/hosting: Convex. Project `company-dashboard`, team `thepaintmagnet`.
-- Frontend: React + TypeScript + Vite + Tailwind v4, served by the
-  `@convex-dev/static-hosting` component at `https://<deployment>.convex.site`.
-- Auth: `@convex-dev/auth` v2 (component-based), username-password method.
-  Username = lowercased email. NO public sign-up: `signUpWithUsernamePassword`
-  is deliberately not exported. Logins are created by owner-only mutations in
-  `convex/users.ts`, which call the auth components directly.
+## Stack (moved from Convex to Supabase on 2026-12-14)
+- Why: the Convex Free plan disabled the project for Database I/O (Dec 2026) and
+  the owner will not pay for Convex Pro. Supabase Free (project ref in the
+  `SUPABASE_PROJECT_REF` repo secret, US East).
+- The backend code in /convex is unchanged Convex-style code. It runs on
+  Supabase through a small runtime in /backend:
+  - `backend/main.ts`: one Edge Function `api` (Deno). Routes: `POST /q`
+    (batched public queries), `/m` (mutation, one Postgres transaction), `/a`
+    (action), `/run` and `/cron/<module.fn>` (internal, header `x-internal-key`),
+    `/import` (owner: Convex backup zip), plus the HTTP routes in `convex/http.ts`.
+  - `backend/runtime/db.ts`: `ctx.db` over ONE table `docs(id, tbl, ct, doc jsonb)`.
+    Index equality is pre-filtered in SQL (`doc @> {...}`); ranges, order and
+    `unique()` are applied in memory (data is a few MB). Indexes come from
+    `convex/schema.ts`. No validators run: check args in handlers.
+  - `ctx.scheduler.runAfter` posts to `/run` after the mutation commits, so each
+    job is its own invocation. Crons: `supabase/crons.sql` (pg_cron + pg_net).
+  - `backend/build.mjs` bundles everything (esbuild) to
+    `supabase/functions/api/index.ts` (generated, gitignored).
+- `convex/_generated/*` are committed, hand-written TYPE stubs (real Convex
+  generic types). At runtime esbuild / vite swap in `backend/runtime/{server,api}.ts`.
+- Frontend: React + Vite + Tailwind v4. `vite.config.ts` aliases `convex/react`
+  and `@convex-dev/auth/*` to `src/backend/*` (same hooks: useQuery, useMutation,
+  useAction, useConvexAuth). Live updates: a trigger bumps `doc_changes` on every
+  write; clients listen through Supabase Realtime and refetch (plus 60 s poll).
+- Auth: Supabase Auth email + password, public sign-up disabled. A login is
+  matched to the `users` roster by email; `users.authId` holds the Supabase
+  user id. Logins are created/reset only by owner mutations via
+  `convex/lib/authAdmin.ts` (admin API). First launch (or after an import, when
+  the owner row has no `authId`) shows ClaimOwner.
+- Data from Convex: backup zip from Convex (Settings > Backup & Restore),
+  imported on /connections ("Bring data over"). Logins do not come over:
+  the owner claims again, then sets each member's password on /access.
 
 ## Deploy
-- Push to `main` -> `.github/workflows/deploy.yml` runs `npx convex deploy`,
-  then `npx @convex-dev/static-hosting upload --build --prod`.
-- The Convex production deploy key is stored in the repo secret named `GITHUB`
-  (the workflow maps it to the `CONVEX_DEPLOY_KEY` env var).
-- `convex/_generated` is gitignored and generated in CI. The Claude cloud
-  workspace cannot reach Convex, so backend code can't run there; check the
-  Actions log after each push (`gh run list`, `gh run view --log-failed`).
-- To look at pages without a backend, alias `convex/react` and
-  `@convex-dev/auth/react` to mocks that return sample data (a throwaway
-  `preview/` folder, git-excluded) and screenshot with Playwright.
-- For a local typecheck without a deployment, hand-write a stub
-  `convex/_generated` (api/server/dataModel) and run
-  `npx tsc -p convex/tsconfig.json && npx tsc -b`.
+- Push to `main` -> `.github/workflows/deploy.yml`: typecheck, read project keys
+  (Management API), apply `supabase/schema.sql`, auth settings, function
+  secrets (`DASH_ANON_KEY`, `DASH_SERVICE_KEY`, `INTERNAL_KEY` = sha256 of
+  access token + ref), deploy the `api` function (`--no-verify-jwt`), apply
+  crons, `/health` check, build the site and force-push `dist/` to `pages`.
+- Repo secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`.
+- The Claude cloud workspace cannot reach supabase.com. Test locally with
+  Postgres 16 + Deno: run the built function with `--node-modules-dir=none`
+  and a mock gateway (auth endpoints + proxy), as done on 2026-12-14.
+- Public address: `https://app.paintmagnet.xyz` (Cloudflare Pages, `pages`
+  branch). Backend: `https://<ref>.supabase.co/functions/v1/api`. Webhooks
+  (GHL, Project Blue) and the Gmail OAuth redirect use that base.
 
-- Public address: `https://app.paintmagnet.xyz`, served by Cloudflare Pages
-  (free) from the `pages` branch, which the deploy workflow force-pushes with
-  the built `dist/`. DNS for paintmagnet.xyz is at GoDaddy (CNAME `app`).
-  Production deployment: `cheery-bloodhound-52` (US East). Webhooks and the
-  fallback site stay on `https://cheery-bloodhound-52.convex.site`.
-
-## Env vars (names only; values live in the Convex dashboard)
-- `OWNER_EMAIL` (optional): overrides `DEFAULT_OWNER_EMAIL` in `convex/config.ts`.
+## Env vars
+- Function secrets are set by the workflow. Optional `OWNER_EMAIL` (set by hand
+  in Supabase > Edge Functions > Secrets) overrides `DEFAULT_OWNER_EMAIL`.
 
 ## Routes
 - HTTP: `/health`, `POST /projectblue/webhook`, `POST /ghl/webhook` (a "poke": it only triggers a sync of
@@ -219,6 +237,7 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
 - On the Convex Free plan the team was disabled for Database I/O (3.38 GB of 1 GB
   in Dec 2026; top: hiring.saveSheet, b2b.replaceLeads/replaceCalls, hiring.unscored,
   hiring.list, ghl.known). Every query then fails with "Server Error".
+- This is why the backend moved to Supabase (see Stack).
 - Syncs now skip unchanged data: hiring sheets and the B2B sheets store a sha256
   of the parsed rows (`hiringSheets.hash`, `syncStatus.hash`) and only write when
   it changes; `saveSheet` skips rows that are identical; scoring only runs after

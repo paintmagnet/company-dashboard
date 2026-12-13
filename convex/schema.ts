@@ -57,6 +57,7 @@ export default defineSchema({
     active: v.boolean(),
     createdAt: v.number(),
     passwordSetAt: v.optional(v.number()),
+    authId: v.optional(v.string()), // Supabase Auth user id of this person's login
   }).index("by_email", ["email"]),
 
   // One row per GoHighLevel sub-account the dashboard reads. `token` is that
