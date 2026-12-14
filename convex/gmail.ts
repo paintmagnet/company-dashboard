@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { httpAction, internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireOwner } from "./lib/permissions";
+import { envVar } from "./lib/env";
 
 // Sending the interview invite from the owner's own Gmail.
 // Rows in `integrations`: gmail_client (the Google OAuth client, JSON),
@@ -9,7 +10,7 @@ import { requireOwner } from "./lib/permissions";
 
 export const APP_URL = "https://app.paintmagnet.xyz";
 const SCOPES = "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email";
-const redirectUri = () => `${process.env.CONVEX_SITE_URL}/google/oauth/callback`;
+const redirectUri = () => `${envVar("CONVEX_SITE_URL")}/google/oauth/callback`;
 
 type Client = { clientId: string; clientSecret: string };
 type Account = { refreshToken: string; email: string };

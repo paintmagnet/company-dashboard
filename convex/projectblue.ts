@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { requireOwner } from "./lib/permissions";
+import { envVar } from "./lib/env";
 
 const HOOK = "projectblue_hook";
 
@@ -82,7 +83,7 @@ export const status = query({
     const recent = await ctx.db.query("calls").order("desc").take(200);
     return {
       enabled: true as const,
-      url: `${process.env.CONVEX_SITE_URL}/projectblue/webhook?key=${hook.token}`,
+      url: `${envVar("CONVEX_SITE_URL")}/projectblue/webhook?key=${hook.token}`,
       lastEventAt: hook.lastSyncAt ?? null,
       calls: recent.length,
       withTranscript: recent.filter((c) => c.transcript !== undefined).length,

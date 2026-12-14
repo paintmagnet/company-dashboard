@@ -18,10 +18,8 @@ const SERVICE_KEY = env("DASH_SERVICE_KEY") || env("SUPABASE_SERVICE_ROLE_KEY");
 const ANON_KEY = env("DASH_ANON_KEY") || env("SUPABASE_ANON_KEY");
 const INTERNAL_KEY = env("INTERNAL_KEY");
 const SELF = `${SUPABASE_URL}/functions/v1/api`;
-// Code written for Convex reads these.
-(globalThis as any).process ??= { env: {} };
-(globalThis as any).process.env.CONVEX_SITE_URL = SELF;
-if (env("OWNER_EMAIL")) (globalThis as any).process.env.OWNER_EMAIL = env("OWNER_EMAIL");
+// Read by convex/lib/env.ts (process.env cannot be written on Supabase).
+(globalThis as any).__dashEnv = { CONVEX_SITE_URL: SELF, OWNER_EMAIL: env("OWNER_EMAIL") || undefined };
 
 const sql = postgres(env("SUPABASE_DB_URL"), { max: 3, prepare: false, idle_timeout: 20 });
 
