@@ -79,7 +79,7 @@ jobs:
       - name: Build and deploy the backend function
         run: |
           node backend/build.mjs
-          npx -y supabase@latest functions deploy api --project-ref "$REF" --no-verify-jwt --use-api
+          npx -y supabase@latest functions deploy api --project-ref "$REF" --no-verify-jwt --use-api --yes
 
       - name: Scheduled syncs
         env:
