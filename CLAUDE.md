@@ -117,6 +117,12 @@ build spec lives in `docs/build-prompt.md` if present; ask the owner otherwise.
   Claude's score and read, their experience and goal answers, team notes, and
   a Sheet row link.
 
+- B2B setting call counts (2026-12-14): GHL's copy of Project Blue calls has
+  no usable duration, so Project Blue rows use the webhook's `calls` table
+  (`calls.projectBlueSince`) for connected / 2 min+ / talk time; the dial count
+  per day is the larger of GHL's log and the webhook (the webhook can miss
+  calls). The last 10 days are recounted on every sync.
+
 ## Call briefs
 - After each agency sync, upcoming discovery and follow-up calls with no brief
   are queued (`briefs.enqueue`). `briefAction.generate` (Node runtime) finds the
