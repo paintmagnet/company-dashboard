@@ -66,6 +66,15 @@ export const saveDays = internalMutation({
   },
 });
 
+/** Project Blue calls as its own webhook reported them (with real durations), from a time on. */
+export const projectBlueSince = internalQuery({
+  args: { fromMs: v.number() },
+  handler: async (ctx, args) =>
+    (await ctx.db.query("calls").collect())
+      .filter((c) => c.at >= args.fromMs)
+      .map((c) => ({ at: c.at, direction: c.direction ?? null, seconds: c.durationSeconds ?? 0, status: c.status ?? null })),
+});
+
 export const syncAll = internalAction({
   args: {},
   handler: async (ctx): Promise<null> => {
@@ -75,10 +84,30 @@ export const syncAll = internalAction({
       const key = `calls:${c.locationId}`;
       try {
         const now = Date.now();
-        // First run goes back two months; afterwards the last three days are recounted each time.
-        const fromDay = easternDay(now - (c.backfilled ? 3 : 62) * DAY);
+        // First run goes back two months; afterwards the last ten days are recounted each time
+        // (long enough that late Project Blue durations and fixes reach the whole recent week).
+        const fromDay = easternDay(now - (c.backfilled ? 10 : 62) * DAY);
         const headers = { Authorization: `Bearer ${c.token}`, Version: "2021-04-15", Accept: "application/json" };
         const rows = new Map<string, Row>();
+        const pbCalls: Array<{ at: number; direction: string | null; seconds: number; status: string | null }> =
+          await ctx.runQuery(internal.calls.projectBlueSince, { fromMs: Date.parse(`${fromDay}T00:00:00-05:00`) });
+        const pbCount = pbCalls.length > 0;
+        for (const p of pbCalls) {
+          const day = easternDay(p.at);
+          if (day < fromDay) continue;
+          const k = `${day}|projectblue`;
+          const r = rows.get(k) ?? { day, who: "projectblue", name: "Project Blue", dials: 0, connected: 0, conversations: 0, talkSeconds: 0, inbound: 0 };
+          if (p.direction === "inbound") r.inbound++;
+          else {
+            r.dials++;
+            if (p.seconds >= 30 && !/voicemail/i.test(p.status ?? "")) r.connected++;
+            if (p.seconds >= 120) r.conversations++;
+            r.firstAt = Math.min(r.firstAt ?? p.at, p.at);
+            r.lastAt = Math.max(r.lastAt ?? p.at, p.at);
+          }
+          r.talkSeconds += p.seconds;
+          rows.set(k, r);
+        }
         let cursor: string | undefined;
         let done = false;
         for (let page = 0; page < 60 && !done; page++) {
@@ -95,6 +124,8 @@ export const syncAll = internalAction({
             const day = easternDay(at);
             if (day < fromDay) { done = true; break; }
             const custom = m.messageType === "TYPE_CUSTOM_CALL";
+            // Project Blue calls are counted from its own webhook below: GHL's copy has no usable duration.
+            if (custom && pbCount) continue;
             const who = custom ? "projectblue" : (m.userId ?? "unassigned");
             const k = `${day}|${who}`;
             const r = rows.get(k) ?? { day, who, name: custom ? (m.meta?.marketplace?.appName ?? "Other dialer") : who, dials: 0, connected: 0, conversations: 0, talkSeconds: 0, inbound: 0 };
