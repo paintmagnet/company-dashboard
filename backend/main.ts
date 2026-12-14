@@ -1,7 +1,7 @@
 // Supabase Edge Function "api": runs the dashboard backend (the modules in
 // /convex) on Postgres. Bundled by backend/build.mjs into supabase/functions/api.
 import postgres from "npm:postgres@3.4.5";
-import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
+import { unzip } from "./unzip";
 import { ConvexError } from "convex/values";
 import { Db } from "./runtime/db";
 import type { FnDef } from "./runtime/server";
@@ -152,11 +152,11 @@ async function importBackup(req: Request, auth: Auth): Promise<Response> {
     // Already unpacked: { "tables": { "<table>": [docs...] } }
     tables = (JSON.parse(new TextDecoder().decode(raw)) as { tables: typeof tables }).tables;
   } else {
-    const files = unzipSync(raw);
+    const files = await unzip(raw);
     for (const [name, bytes] of Object.entries(files)) {
       const m = name.match(/^([A-Za-z][A-Za-z0-9_]*)\/documents\.jsonl$/);
       if (!m) continue; // skips _tables, _components (Convex auth internals), _storage
-      tables[m[1]] = strFromU8(bytes).split("\n").filter((l) => l.trim() !== "").map((l) => JSON.parse(l));
+      tables[m[1]] = new TextDecoder().decode(bytes).split("\n").filter((l) => l.trim() !== "").map((l) => JSON.parse(l));
     }
   }
   for (const t of Object.keys(tables)) if (t.startsWith("_")) delete tables[t];
