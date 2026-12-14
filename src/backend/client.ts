@@ -104,7 +104,7 @@ let bump: ReturnType<typeof setTimeout> | null = null;
 supabase
   .channel("doc-changes")
   .on("postgres_changes", { event: "*", schema: "public", table: "doc_changes" }, () => {
-    if (bump === null) bump = setTimeout(() => { bump = null; refreshAll(); }, 300);
+    if (bump === null) bump = setTimeout(() => { bump = null; refreshAll(); }, 2000);
   })
   .subscribe();
 // Safety net if a realtime message is missed.
