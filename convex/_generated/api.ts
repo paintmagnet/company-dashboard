@@ -7,6 +7,7 @@ import type * as b2bSync from "../b2bSync";
 import type * as briefAction from "../briefAction";
 import type * as briefs from "../briefs";
 import type * as calls from "../calls";
+import type * as callUpload from "../callUpload";
 import type * as clients from "../clients";
 import type * as connections from "../connections";
 import type * as ghl from "../ghl";
@@ -26,6 +27,7 @@ type Modules = {
   briefAction: typeof briefAction;
   briefs: typeof briefs;
   calls: typeof calls;
+  callUpload: typeof callUpload;
   clients: typeof clients;
   connections: typeof connections;
   ghl: typeof ghl;

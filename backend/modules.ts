@@ -17,3 +17,4 @@ export * as meta from "../convex/meta";
 export * as overview from "../convex/overview";
 export * as projectblue from "../convex/projectblue";
 export * as users from "../convex/users";
+export * as callUpload from "../convex/callUpload";

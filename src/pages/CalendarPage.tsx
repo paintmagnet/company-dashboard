@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, Fragment } from "react";
 import { Link } from "react-router-dom";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { ChevronLeft, ChevronRight, ExternalLink, FileText, Mail, MapPin, Phone, RefreshCw, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { IntroVideo } from "../components/IntroVideo";
@@ -245,6 +245,40 @@ function InterviewPrep({ a }: { a: Appt }) {
   );
 }
 
+/** For a setting call the dialer never delivered: upload its recording, the dashboard transcribes it and writes the brief. */
+function UploadRecording({ ghlId }: { ghlId: string }) {
+  const upload = useAction(api.callUpload.upload);
+  const [busy, setBusy] = useState(false);
+  return (
+    <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-950 hover:bg-amber-100 dark:bg-amber-900 dark:text-amber-50">
+      {busy ? "Transcribing the call…" : "Upload call recording"}
+      <input
+        type="file"
+        accept="audio/*,.mp3,.wav,.m4a"
+        className="hidden"
+        disabled={busy}
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          setBusy(true);
+          try {
+            const buf = new Uint8Array(await file.arrayBuffer());
+            let bin = "";
+            for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+            await upload({ ghlId, audioBase64: btoa(bin), contentType: file.type || "audio/mpeg", seconds: 0 });
+            toast.success("Recording transcribed. Writing the brief");
+          } catch (err) {
+            toast.error(errorMessage(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+    </label>
+  );
+}
+
 function BriefPanel({ a }: { a: Appt }) {
   const regenerate = useMutation(api.briefs.regenerate);
   const again = (label: string) => (
@@ -277,9 +311,10 @@ function BriefPanel({ a }: { a: Appt }) {
       ) : b.status === "pending" ? (
         <p className="text-sm text-zinc-500">Reading the setting call and writing the brief…</p>
       ) : b.status !== "ready" || b.sections === null ? (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          No brief: {b.error ?? "it could not be written."}
-        </p>
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <p>No brief: {b.error ?? "it could not be written."}</p>
+          <UploadRecording ghlId={a.ghlId} />
+        </div>
       ) : (
         <div className="space-y-2">
           {BRIEF_BLOCKS.map((blk) => {
