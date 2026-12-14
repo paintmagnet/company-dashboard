@@ -146,13 +146,20 @@ async function importBackup(req: Request, auth: Auth): Promise<Response> {
   const owner = await runQuery("users.me", {}, auth).catch(() => null) as { role?: string } | null;
   const empty = (await sql`select count(*)::int as n from docs where tbl = 'users' and doc->>'authId' is not null`)[0].n === 0;
   if (!(owner?.role === "owner" || (empty && auth.email === ownerEmail()))) return json({ ok: false, error: "Owner only" }, 403);
-  const files = unzipSync(new Uint8Array(await req.arrayBuffer()));
-  const tables: Record<string, Array<Record<string, unknown>>> = {};
-  for (const [name, bytes] of Object.entries(files)) {
-    const m = name.match(/^([A-Za-z][A-Za-z0-9_]*)\/documents\.jsonl$/);
-    if (!m) continue; // skips _tables, _components (Convex auth internals), _storage
-    tables[m[1]] = strFromU8(bytes).split("\n").filter((l) => l.trim() !== "").map((l) => JSON.parse(l));
+  const raw = new Uint8Array(await req.arrayBuffer());
+  let tables: Record<string, Array<Record<string, unknown>>> = {};
+  if (raw[0] === 0x7b) {
+    // Already unpacked: { "tables": { "<table>": [docs...] } }
+    tables = (JSON.parse(new TextDecoder().decode(raw)) as { tables: typeof tables }).tables;
+  } else {
+    const files = unzipSync(raw);
+    for (const [name, bytes] of Object.entries(files)) {
+      const m = name.match(/^([A-Za-z][A-Za-z0-9_]*)\/documents\.jsonl$/);
+      if (!m) continue; // skips _tables, _components (Convex auth internals), _storage
+      tables[m[1]] = strFromU8(bytes).split("\n").filter((l) => l.trim() !== "").map((l) => JSON.parse(l));
+    }
   }
+  for (const t of Object.keys(tables)) if (t.startsWith("_")) delete tables[t];
   if (!tables.users?.length) return json({ ok: false, error: "This zip has no users table: is it a Convex backup?" }, 400);
   const me = auth.email;
   const counts: Record<string, number> = {};
