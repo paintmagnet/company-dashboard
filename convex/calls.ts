@@ -92,6 +92,7 @@ export const syncAll = internalAction({
         const pbCalls: Array<{ at: number; direction: string | null; seconds: number; status: string | null }> =
           await ctx.runQuery(internal.calls.projectBlueSince, { fromMs: Date.parse(`${fromDay}T00:00:00-05:00`) });
         const pbCount = pbCalls.length > 0;
+        const ghlPbDials = new Map<string, number>();
         for (const p of pbCalls) {
           const day = easternDay(p.at);
           if (day < fromDay) continue;
@@ -124,8 +125,12 @@ export const syncAll = internalAction({
             const day = easternDay(at);
             if (day < fromDay) { done = true; break; }
             const custom = m.messageType === "TYPE_CUSTOM_CALL";
-            // Project Blue calls are counted from its own webhook below: GHL's copy has no usable duration.
-            if (custom && pbCount) continue;
+            // Project Blue calls get their durations from its own webhook (GHL's copy has none usable);
+            // GHL's copy only tells how many were dialled, in case the webhook missed some.
+            if (custom && pbCount) {
+              if (m.direction !== "inbound") ghlPbDials.set(day, (ghlPbDials.get(day) ?? 0) + 1);
+              continue;
+            }
             const who = custom ? "projectblue" : (m.userId ?? "unassigned");
             const k = `${day}|${who}`;
             const r = rows.get(k) ?? { day, who, name: custom ? (m.meta?.marketplace?.appName ?? "Other dialer") : who, dials: 0, connected: 0, conversations: 0, talkSeconds: 0, inbound: 0 };
@@ -147,6 +152,13 @@ export const syncAll = internalAction({
           }
           cursor = body.nextCursor;
           if (!cursor || (body.messages ?? []).length === 0) done = true;
+        }
+        // A day where GHL logged more Project Blue dials than the webhook delivered keeps GHL's count.
+        for (const [day, n] of ghlPbDials) {
+          const k = `${day}|projectblue`;
+          const r = rows.get(k) ?? { day, who: "projectblue", name: "Project Blue", dials: 0, connected: 0, conversations: 0, talkSeconds: 0, inbound: 0 };
+          if (n > r.dials) r.dials = n;
+          rows.set(k, r);
         }
         // Names instead of user IDs, when the token may read users.
         try {
